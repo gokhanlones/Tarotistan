@@ -5,10 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MISTI'X</title>
     <script src="lang.js"></script>
-    <script>
-        // ?embed=1: başka sayfadaki alttan yükselen "Kartlar" sayfasının içinde gösteriliyor
-        if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
-    </script>
     <script src="clients.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -117,26 +113,34 @@
         }
 
         /* Modal */
+        /* Kart detayı: alt bar üst sınırından banner alt sınırına kadar alttan yükselen sayfa */
         .detail-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,0.55);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 76px 24px 24px;
-            z-index: 100;
+            position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
+            overflow: hidden;
+            z-index: 9;
+            visibility: hidden;
+            pointer-events: none;
+            transition: visibility 0s linear 0.4s;
         }
-        .detail-overlay.active { display: flex; }
+        .detail-overlay.active { visibility: visible; pointer-events: auto; transition-delay: 0s; }
         .detail-box {
-            width: 100%; max-width: 360px;
+            position: relative;
+            width: 100%; height: 100%;
             background: #ffffff;
-            border-radius: 16px;
-            padding: 22px;
-            display: flex; flex-direction: column;
-            gap: 10px;
-            max-height: 80vh;
+            border-radius: 16px 16px 0 0;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.12);
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .detail-overlay.active .detail-box { transform: translateY(0); }
+        .detail-scroll {
+            height: 100%; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 10px;
+            padding: 52px max(24px, calc(50% - 200px)) 28px;
         }
         .detail-image {
-            width: 100%;
+            width: 100%; max-width: 240px;
+            margin: 0 auto;
             aspect-ratio: 9 / 16;
             object-fit: cover;
             border-radius: 10px;
@@ -144,12 +148,17 @@
             flex-shrink: 0;
             box-shadow: 0 2px 8px rgba(0,0,0,0.15);
         }
-        .detail-meta { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: 1.5px; text-align: center; }
+        .detail-meta { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: 1.5px; text-align: center; margin-top: 6px; }
         .detail-title { font-size: 1.25rem; font-weight: 700; color: #000; text-align: center; }
         .detail-section-label { font-size: 0.8rem; font-weight: 700; color: #000; margin-top: 4px; }
-        .detail-meaning { font-size: 0.92rem; line-height: 1.55; color: #333; overflow-y: auto; }
-        .detail-scroll { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .detail-close { margin-top: 6px; padding: 12px; background: #000; color: #fff; border: none; border-radius: 10px; font-family: 'Times New Roman', Times, serif; font-size: 0.95rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+        .detail-meaning { font-size: 0.92rem; line-height: 1.55; color: #333; }
+        .detail-close {
+            position: absolute; top: 12px; right: 16px; z-index: 1;
+            width: 36px; height: 36px;
+            background: none; border: none;
+            font-size: 1.8rem; line-height: 1; color: #888;
+            cursor: pointer;
+        }
 
         /* Sidebar */
         .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 150; display: none; opacity: 0; transition: opacity 0.3s; }
@@ -185,10 +194,6 @@
             border-radius: 50%;
         }
         .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
-        /* Gömülü görünüm: barlar ve sidebar yok, sadece kart listesi */
-        html.embed .topbar, html.embed .bottom-nav, html.embed .sidebar, html.embed .sidebar-overlay { display: none !important; }
-        html.embed .content { padding: 4px 12px 24px; }
-        html.embed .detail-overlay { padding-top: 16px; }
     </style>
 </head>
 <body>
@@ -239,7 +244,7 @@
                     <div class="detail-meaning" id="reversedText"></div>
                 </div>
             </div>
-            <button class="detail-close" id="detailCloseBtn"></button>
+            <button class="detail-close" id="detailCloseBtn" aria-label="Kapat">&times;</button>
         </div>
     </div>
 
@@ -248,7 +253,7 @@
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header" id="sidebarHeader">MISTI'X</div>
         <div class="sidebar-menu">
-            <div class="sidebar-item active-page" onclick="closeSidebar()">
+            <div class="sidebar-item active-page" onclick="window.location.href='cardsinfo.html'">
                 <span id="sidebarCardsText">Kartlar</span>
             </div>
             <div class="sidebar-item" onclick="openClients()">
@@ -296,7 +301,7 @@
         // Metin ve çeviri atamaları
         document.getElementById('sidebarCardsText').textContent = t('sidebarCards');
         document.getElementById('sidebarLogoutText').textContent = t('sidebarLogout');
-        document.getElementById('detailCloseBtn').textContent = t('cardsInfoClose');
+        document.getElementById('detailCloseBtn').setAttribute('aria-label', t('cardsInfoClose'));
         document.getElementById('uprightLabel').textContent = t('cardsInfoUpright');
         document.getElementById('reversedLabel').textContent = t('cardsInfoReversed');
 
