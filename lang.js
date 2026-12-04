@@ -1,7 +1,7 @@
 const LANG = {
     tr: {
         aiFallback: "Bu çekim için yapay zeka yorumu bulunmuyor.",
-        appName: "TAROT'S",
+        appName: "MISTI'X",
         birthCity: "Doğum Yeri (Şehir)",
         birthCountry: "Ülke",
         birthDay: "Gün",
@@ -31,7 +31,7 @@ const LANG = {
         cooldownTitle: "Günlük Ücretsiz Hakkın Doldu",
         dailyHoroscopeAreaDesc: "Doğum bilgilerinizi giriniz",
         dailyHoroscopeAreaTitle: "Günlük Burç Yorumu",
-        dashboardTitle: "TAROT'S",
+        dashboardTitle: "MISTI'X",
         email: "E-posta",
         googleContinue: "Google ile devam et",
         hidePassword: "Gizle",
@@ -55,7 +55,7 @@ const LANG = {
         sidebarLogout: "Çıkış",
         termsAccept: "Okudum, kabul ediyorum",
         termsRequired: "Devam etmek için onaylamanız gerekir",
-        termsText: `Tarot's uygulamasını kullanarak aşağıdaki şartları kabul etmiş olursunuz:
+        termsText: `MISTI'X uygulamasını kullanarak aşağıdaki şartları kabul etmiş olursunuz:
         
         1. KİŞİSEL VERİLER: E-posta adresiniz ve çekim geçmişiniz güvenli bir şekilde saklanır. Bilgileriniz üçüncü taraflarla paylaşılmaz.
         
@@ -70,7 +70,7 @@ const LANG = {
     },
     en: {
         aiFallback: "No AI interpretation available for this reading.",
-        appName: "TAROT'S",
+        appName: "MISTI'X",
         birthCity: "Birth City",
         birthCountry: "Country",
         birthDay: "Day",
@@ -100,7 +100,7 @@ const LANG = {
         cooldownTitle: "Your Free Daily Reading Is Used Up",
         dailyHoroscopeAreaDesc: "Enter your birth information",
         dailyHoroscopeAreaTitle: "Daily Horoscope",
-        dashboardTitle: "TAROT'S",
+        dashboardTitle: "MISTI'X",
         email: "Email",
         googleContinue: "Continue with Google",
         hidePassword: "Hide",
@@ -124,7 +124,7 @@ const LANG = {
         sidebarLogout: "Logout",
         termsAccept: "I have read and agree",
         termsRequired: "You must accept to continue",
-        termsText: `By using the Tarot's app, you agree to the following terms:
+        termsText: `By using the MISTI'X app, you agree to the following terms:
         
         1. PERSONAL DATA: Your email address and draw history are stored securely. Your information is not shared with third parties.
         

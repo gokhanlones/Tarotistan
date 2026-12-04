@@ -28,7 +28,7 @@ self.addEventListener('push', event => {
     console.log('[SW] Push alındı:', JSON.stringify(payload));
     const data = payload.data || payload.notification || payload;
 
-    const title = data.title || 'TAROTISTAN 🔮';
+    const title = data.title || "MISTI'X 🔮";
     const options = {
         body: data.body || 'Bugün seni neler bekliyor? Kartlar hazır.',
         icon:  data.icon  || 'logo192.png',
