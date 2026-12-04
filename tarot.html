@@ -117,8 +117,10 @@
             pointer-events: none;
             -webkit-user-drag: none;
         }
-        /* Aktif olmayan slaytta yelpaze gizli; sadece açılış ipucunda görünür */
-        .slide:not(.active) .fan-card { opacity: 0; transition: opacity 0.5s ease; }
+        /* Aktif olmayan slaytta yelpaze gizli; sadece açılış ipucunda görünür.
+           Kayarken solmaz: kaydırma bitip kenara çekilince anında gizlenir (.leaving) */
+        .slide:not(.active) .fan-card { opacity: 0; }
+        .slide.leaving .fan-card { opacity: 1; animation: none; }
         .carousel.peeking .slide:not(.active) .fan-card { opacity: 1; }
         .fan-1 { transform: rotate(-16deg); z-index: 1; }
         .fan-2 { transform: rotate(0deg);   z-index: 2; }
@@ -651,8 +653,17 @@
             const w = carousel.clientWidth, sw = slides[0].offsetWidth;
             return (w - sw) / 2 - index * sw;
         }
+        let leavingTimer = null;
         function goToSlide(index) {
+            const prev = currentSlide;
             currentSlide = Math.max(0, Math.min(slides.length - 1, index));
+            if (prev !== currentSlide) {
+                // Çıkan kart kayarken görünür kalsın, kayma bitince (0,4 sn) gizlensin
+                slides.forEach(sl => sl.classList.remove('leaving'));
+                slides[prev].classList.add('leaving');
+                clearTimeout(leavingTimer);
+                leavingTimer = setTimeout(() => slides[prev].classList.remove('leaving'), 450);
+            }
             track.style.transform = `translateX(${slideOffset(currentSlide)}px)`;
             slides.forEach((sl, i) => sl.classList.toggle('active', i === currentSlide));
         }
@@ -672,8 +683,8 @@
             track.style.transform = `translateX(${base - shift}px)`;
             setTimeout(() => {
                 track.style.transform = `translateX(${base}px)`;
-                carousel.classList.remove('peeking');
-                setTimeout(() => { track.style.transition = ''; }, 650);
+                // Geri dönüş bitince gizle (dönerken solmasın)
+                setTimeout(() => { track.style.transition = ''; carousel.classList.remove('peeking'); }, 650);
             }, 750);
         }
 
