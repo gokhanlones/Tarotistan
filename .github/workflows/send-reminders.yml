@@ -1,5 +1,7 @@
 # Okumadan 24 saat sonra hatırlatma bildirimi gönderir (scripts/send-reminders.js).
 # Cloud Functions Blaze planı gerektirdiği için gönderici GitHub Actions'ta çalışır.
+# Aynı iş, FreeAstroAPI'den doğum haritalarını ve günlük gökyüzünü de çeker
+# (scripts/fetch-natal.js, FREEASTRO_API_KEY secret'ı varsa).
 name: Bildirim gönder
 
 on:
@@ -19,6 +21,7 @@ jobs:
     timeout-minutes: 5
     env:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FREEASTRO_API_KEY: ${{ secrets.FREEASTRO_API_KEY }}
     steps:
       - name: Secret kontrolü
         id: check
@@ -49,3 +52,9 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         working-directory: scripts
         run: node send-reminders.js
+
+      - name: Doğum haritalarını çek
+        # Bildirim adımı hata verse bile çalışsın.
+        if: ${{ !cancelled() && steps.check.outputs.ready == 'true' && env.FREEASTRO_API_KEY != '' }}
+        working-directory: scripts
+        run: node fetch-natal.js

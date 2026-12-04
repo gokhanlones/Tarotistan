@@ -1,6 +1,7 @@
 // Doğum Bilgileri: sidebar'daki "Doğum Tarihi" bağlantısı alttan yükselen, içeriği kadar
 // yüksek bir sayfa açar. Doğum tarihi, doğum yeri ve doğum saati alt alta.
 // Kaydedince users/{uid}.birthInfo'ya (merge) yazar ve 'birthinfo-saved' olayı yayar.
+// natalStatus 'pending' olur; scripts/fetch-natal.js haritayı FreeAstroAPI'den çekip natalChart'a yazar.
 // Üç bilgi de zorunlu. Doğum yeri, yazarken çıkan listeden seçilir (Open-Meteo Geocoding,
 // anahtarsız ve ücretsiz); seçilen yerin enlem, boylam ve saat dilimi de kaydedilir. Bilgileri eksik kullanıcıda:
 //  - alt bardaki astroloji butonu pasif olur (html.birth-incomplete),
@@ -261,7 +262,7 @@
         const btn = $('bsSave');
         btn.disabled = true;
         try {
-            await firebase.firestore().collection('users').doc(user.uid).set({ birthInfo }, { merge: true });
+            await firebase.firestore().collection('users').doc(user.uid).set({ birthInfo, natalStatus: 'pending' }, { merge: true });
             setStatus(true);
             setMsg(tr('birthSaved', 'Doğum bilgileriniz kaydedildi.'), 'success');
             const detail = { day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
@@ -301,6 +302,10 @@
                 setStatus(complete);
                 if (!complete && REQUIRE) { location.replace('dashboard.html'); return; }
                 if (!complete && AUTO_OPEN) setTimeout(openBirthSheet, 400);
+                // Bilgisi önceden kayıtlı ama haritası hiç istenmemiş kullanıcılar için
+                if (complete && !doc.data().natalStatus) {
+                    doc.ref.set({ natalStatus: 'pending' }, { merge: true }).catch(() => {});
+                }
             } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
         });
     });
