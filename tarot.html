@@ -123,17 +123,18 @@
         .fan-1 { transform: rotate(-16deg); z-index: 1; }
         .fan-2 { transform: rotate(0deg);   z-index: 2; }
         .fan-3 { transform: rotate(16deg);  z-index: 3; }
-        /* Slayt açılınca yelpaze soldan sağa açılır: her kart soldaki kartın
-           arkasından çıkıp kendi açısına döner; ilk beliren (sol) en arkada kalır */
-        .slide.active .fan-card { animation: fanIn 0.8s ease-in-out both; }
-        .slide.active .fan-1 { --fan-from: -26deg; --fan-rot: -16deg; animation-delay: 0.3s; }
-        .slide.active .fan-2 { --fan-from: -16deg; --fan-rot: 0deg;   animation-delay: 0.65s; }
-        .slide.active .fan-3 { --fan-from: 0deg;   --fan-rot: 16deg;  animation-delay: 1.0s; }
-        @keyframes fanIn {
-            0%   { opacity: 0; transform: rotate(var(--fan-from)); }
-            35%  { opacity: 1; }
-            100% { opacity: 1; transform: rotate(var(--fan-rot)); }
-        }
+        /* Slayt açılınca kartlar son açılarıyla, soldan sağa sırayla yumuşakça belirir;
+           ilk beliren (sol) en arkada kalır */
+        .slide.active .fan-card { animation: cardFadeIn 0.8s ease-in-out both; }
+        .slide.active .fan-1 { animation-delay: 0.3s; }
+        .slide.active .fan-2 { animation-delay: 0.65s; }
+        .slide.active .fan-3 { animation-delay: 1.0s; }
+        /* Tek kart: 1 sn'de belirir */
+        .slide[data-type="single"].active .card-img { animation: cardFadeIn 1s ease-in-out 0.3s both; }
+        @keyframes cardFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        /* Giriş kontrolü bitene kadar açılış animasyonları bekler (spinner arkasında oynamasın) */
+        .carousel:not(.ready) * { animation-play-state: paused !important; }
+        .carousel:not(.ready) .card-symbol, .carousel:not(.ready) .card-text { opacity: 0 !important; }
 
         .card-text {
             text-align: center;
@@ -732,6 +733,7 @@
 
             await checkLastReading(user.uid);
             document.getElementById('authCheck').classList.add('hidden');
+            carousel.classList.add('ready');
             setTimeout(peekNextSlide, 700);
         });
 
