@@ -59,8 +59,11 @@
         .topbar-icon.hidden { display: none; }
 
         .content {
+            min-height: 100vh;
+            min-height: 100dvh;
             padding: 76px 16px 88px;
             display: flex; flex-direction: column;
+            justify-content: center;
             gap: 16px;
             max-width: 480px;
             margin: 0 auto;
@@ -76,10 +79,7 @@
             display: flex;
             justify-content: center;
             align-items: stretch;
-            border: 1.5px solid #e8e8ed;
-            border-radius: 14px;
-            padding: 16px 10px;
-            background: #ffffff;
+            padding: 8px 4px;
             cursor: pointer;
             transition: transform 0.15s, box-shadow 0.15s;
         }
@@ -93,8 +93,8 @@
             width: 100%;
         }
         .single-card-img {
-            width: 56px;
-            height: 80px;
+            width: 84px;
+            height: 120px;
             object-fit: contain;
             filter: drop-shadow(0 3px 6px rgba(0,0,0,0.28));
             flex-shrink: 0;
@@ -109,9 +109,9 @@
             width: 100%;
         }
         .three-card-img {
-            height: 80px;
+            height: 120px;
             width: auto;
-            max-width: 120px;
+            max-width: 100%;
             object-fit: contain;
             filter: drop-shadow(0 3px 6px rgba(0,0,0,0.28));
             flex-shrink: 0;
