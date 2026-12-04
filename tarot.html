@@ -79,9 +79,8 @@
         }
         .carousel-track.dragging { transition: none; }
         .slide {
-            /* Komşu tek kart ekranın hemen dışında kalsın diye slayt, ekranın yarısı + kart genişliğinin yarısı kadar.
-               Yelpaze aktif değilken gizli olduğu için onu hesaba katmaya gerek yok. */
-            flex: 0 0 calc(50% + 62px);
+            /* Her slayt ekran genişliğinde: komşu slayttan (kart, ikon, yazı) hiçbir parça görünmez */
+            flex: 0 0 100%;
             display: flex; justify-content: center;
         }
         .card-area {
@@ -386,7 +385,7 @@
         .sidebar {
             position: fixed; top: 0; left: 0; bottom: 0;
             width: 260px; background: #ffffff;
-            z-index: 151; transform: translateX(-100%);
+            z-index: 151; transform: translateX(calc(-100% - 32px)); /* kapalıyken gölgesi kenarda görünmesin */
             transition: transform 0.3s ease;
             display: flex; flex-direction: column;
             box-shadow: 4px 0 20px rgba(0,0,0,0.12);
@@ -674,13 +673,19 @@
             if (!next) return;
             const img = next.querySelector('.card-img');
             const hiddenBy = img.getBoundingClientRect().left - carousel.getBoundingClientRect().right;
-            const shift = Math.min(60, Math.max(24, hiddenBy + 44));
+            // Aktif kart hafifçe sola kayar, sağdaki kart da içeri yaklaşıp ~44px görünür
+            const shift = 40;
+            const pull = Math.max(0, hiddenBy + 44 - shift);
             const base = slideOffset(currentSlide);
             carousel.classList.add('peeking');
             track.style.transition = 'transform 0.6s ease-in-out';
             track.style.transform = `translateX(${base - shift}px)`;
+            next.style.transition = 'transform 0.6s ease-in-out';
+            next.style.transform = `translateX(${-pull}px)`;
             setTimeout(() => {
                 track.style.transform = `translateX(${base}px)`;
+                next.style.transform = '';
+                setTimeout(() => { next.style.transition = ''; }, 650);
                 // Geri dönüş bitince gizle (dönerken solmasın)
                 setTimeout(() => { track.style.transition = ''; carousel.classList.remove('peeking'); }, 650);
             }, 750);
