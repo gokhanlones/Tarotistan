@@ -72,6 +72,19 @@
         .detail-title { font-size: 1.25rem; font-weight: 700; color: #000; text-align: center; }
         .detail-meaning { font-size: 0.95rem; line-height: 1.55; color: #333; overflow-y: auto; }
         .detail-close { margin-top: 6px; padding: 12px; background: #000; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+        /* Göz ikonu alanı (sonuç varsa görünür, yoksa yeri korunur) */
+        .topbar-icon {
+            width: 40px; height: 40px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .topbar-icon img {
+            width: 28px; height: 28px;
+            object-fit: contain;
+            border-radius: 50%;
+        }
+        .topbar-icon.hidden { display: flex !important; visibility: hidden; pointer-events: none; } /* genel .hidden kuralını ez: yer korunsun */
     </style>
 </head>
 <body>
@@ -85,6 +98,9 @@
             <span></span><span></span><span></span>
         </button>
         <div class="topbar-title" id="topbarTitle"></div>
+        <div class="topbar-icon hidden" id="topbarIcon">
+            <img src="eye_icon_circle.png" alt="Sonuçlar">
+        </div>
     </div>
 
     <div class="sidebar-overlay" id="sidebarOverlay"></div>

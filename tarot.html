@@ -56,7 +56,7 @@
             object-fit: contain;
             border-radius: 50%;
         }
-        .topbar-icon.hidden { display: none; }
+        .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
 
         .content {
             position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
@@ -123,14 +123,16 @@
         .fan-1 { transform: rotate(-16deg); z-index: 1; }
         .fan-2 { transform: rotate(0deg);   z-index: 2; }
         .fan-3 { transform: rotate(16deg);  z-index: 3; }
-        /* Slayt açılınca kartlar soldan sağa, ikon ve yazılarla aynı anda yumuşakça açılır */
+        /* Slayt açılınca yelpaze soldan sağa açılır: her kart soldaki kartın
+           arkasından çıkıp kendi açısına döner; ilk beliren (sol) en arkada kalır */
         .slide.active .fan-card { animation: fanIn 0.8s ease-in-out both; }
-        .slide.active .fan-1 { --fan-rot: -16deg; animation-delay: 0.3s; }
-        .slide.active .fan-2 { --fan-rot: 0deg;   animation-delay: 0.65s; }
-        .slide.active .fan-3 { --fan-rot: 16deg;  animation-delay: 1.0s; }
+        .slide.active .fan-1 { --fan-from: -26deg; --fan-rot: -16deg; animation-delay: 0.3s; }
+        .slide.active .fan-2 { --fan-from: -16deg; --fan-rot: 0deg;   animation-delay: 0.65s; }
+        .slide.active .fan-3 { --fan-from: 0deg;   --fan-rot: 16deg;  animation-delay: 1.0s; }
         @keyframes fanIn {
-            from { opacity: 0; transform: rotate(calc(var(--fan-rot) * 0.4)) translateY(6px); }
-            to   { opacity: 1; transform: rotate(var(--fan-rot)); }
+            0%   { opacity: 0; transform: rotate(var(--fan-from)); }
+            35%  { opacity: 1; }
+            100% { opacity: 1; transform: rotate(var(--fan-rot)); }
         }
 
         .card-text {

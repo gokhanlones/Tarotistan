@@ -37,7 +37,6 @@
             display: block; width: 22px; height: 2px;
             background: #000;
         }
-        .topbar-spacer { width: 40px; flex-shrink: 0; }
         .topbar-title {
             flex: 1;
             text-align: center;
@@ -109,6 +108,19 @@
         .auth-check.hidden { display: none; }
         .spinner { width: 40px; height: 40px; border: 3px solid #e8e8ed; border-top-color: #000; border-radius: 50%; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
+        /* Göz ikonu alanı (sonuç varsa görünür, yoksa yeri korunur) */
+        .topbar-icon {
+            width: 40px; height: 40px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .topbar-icon img {
+            width: 28px; height: 28px;
+            object-fit: contain;
+            border-radius: 50%;
+        }
+        .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
     </style>
 </head>
 <body>
@@ -121,7 +133,9 @@
             <span></span><span></span><span></span>
         </button>
         <div class="topbar-title">MISTI'X</div>
-        <div class="topbar-spacer"></div>
+        <div class="topbar-icon hidden" id="topbarIcon">
+            <img src="eye_icon_circle.png" alt="Sonuçlar">
+        </div>
     </div>
 
     <div class="coming-soon">
