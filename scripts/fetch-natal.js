@@ -1,36 +1,36 @@
 'use strict';
 
-// ─── Doğum Haritası ve Günlük Gökyüzü (FreeAstroAPI) ─────────────────────────
-// FreeAstroAPI anahtarı tarayıcıya konamaz, bu yüzden istekler buradan,
-// GitHub Actions'ta (15 dakikada bir) atılır. Anahtar FREEASTRO_API_KEY
-// repository secret'ında durur.
+// ─── Doğum Haritası ve Günlük Gökyüzü ─────────────────────────────────────────
+// GitHub Actions'ta 15 dakikada bir çalışır (.github/workflows/send-reminders.yml).
 //
 // 1) Doğum haritası: birth-sheet.js kaydederken users/{uid}.natalStatus =
-//    'pending' yazar. Bu betik bekleyenleri alır, haritayı çeker ve
+//    'pending' yazar. Bu betik bekleyenleri alır, haritayı hesaplar ve
 //    users/{uid}.natalChart'a yazar (natalStatus = 'ready' | 'error').
-//    Doğum bilgisi değişmediyse yeniden istek atılmaz (natalChart.inputKey).
-// 2) Günlük gökyüzü: günde bir kez gezegen konumlarını çekip
-//    astroDaily/{YYYY-MM-DD} belgesine yazar. Transit açıları uygulamada,
-//    kullanıcının kayıtlı haritasıyla karşılaştırılarak hesaplanır.
-//
-// Ücretsiz plan kotası küçük (200 istek), bu yüzden her çalıştırmada en fazla
-// MAX_NATAL_PER_RUN harita çekilir.
+//    Doğum bilgisi değişmediyse yeniden hesaplanmaz (natalChart.inputKey).
+//    FREEASTRO_API_KEY tanımlı ve geçerliyse FreeAstroAPI kullanılır (çalıştırma
+//    başına en fazla MAX_API_PER_RUN istek); anahtar yoksa, reddedilirse ya da
+//    kota dolarsa harita yerel olarak hesaplanır (natal-calc.js).
+// 2) Günlük gökyüzü: günde bir kez gezegen konumları yerel olarak hesaplanıp
+//    astroDaily/{YYYY-MM-DD} belgesine yazılır (kota harcamaz).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { computeNatal, computeSky } = require('./natal-calc');
 
 const API_BASE = 'https://api.freeastroapi.com';
-const MAX_NATAL_PER_RUN = 10;
+const MAX_PENDING_PER_RUN = 50;
+const MAX_API_PER_RUN = 10;
 const MAX_ATTEMPTS = 3;
 
 // Secret'a yapıştırırken baştaki/sondaki boşluk, satır sonu veya tırnak
 // gelebiliyor; bunları temizleriz.
 const API_KEY = (process.env.FREEASTRO_API_KEY || '').trim().replace(/^["']|["']$/g, '');
-// Tanı için: anahtarın tamamını değil, sadece uzunluğunu ve ilk 4 karakterini yaz.
-console.log(`FreeAstroAPI anahtarı: ${API_KEY.length} karakter, ${API_KEY.slice(0, 4)}…`);
-if (!process.env.FIREBASE_SERVICE_ACCOUNT || !API_KEY) {
-    console.error('FIREBASE_SERVICE_ACCOUNT veya FREEASTRO_API_KEY tanımlı değil.');
+let apiCalls = 0;
+let apiDisabled = !API_KEY;
+
+if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+    console.error('FIREBASE_SERVICE_ACCOUNT tanımlı değil.');
     process.exit(1);
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
@@ -57,7 +57,7 @@ function isComplete(b) {
         Number.isInteger(b.hour) && Number.isInteger(b.minute));
 }
 
-// Haritayı etkileyen alanlar; değişmediyse yeniden çekmeye gerek yok.
+// Haritayı etkileyen alanlar; değişmediyse yeniden hesaplamaya gerek yok.
 function inputKey(b) {
     return [b.year, b.month, b.day, b.hour, b.minute,
         b.latitude.toFixed(4), b.longitude.toFixed(4), b.timezone || 'AUTO'].join('|');
@@ -74,8 +74,9 @@ function pickChart(data) {
     };
 }
 
-async function fetchNatal(b) {
-    return callApi('/api/v1/natal/calculate', {
+async function fetchNatalApi(b) {
+    apiCalls++;
+    return pickChart(await callApi('/api/v1/natal/calculate', {
         year: b.year, month: b.month, day: b.day,
         hour: b.hour, minute: b.minute, time_known: true,
         city: b.place || b.city,
@@ -84,17 +85,33 @@ async function fetchNatal(b) {
         house_system: 'placidus',
         zodiac_type: 'tropical',
         include_features: ['chiron', 'lilith', 'true_node']
-    });
+    }));
+}
+
+// Önce API (kullanılabiliyorsa), olmazsa yerel hesap.
+async function getNatal(b) {
+    if (!apiDisabled && apiCalls < MAX_API_PER_RUN) {
+        try {
+            return { chart: await fetchNatalApi(b), source: 'freeastroapi' };
+        } catch (err) {
+            console.error(err.message);
+            if ([401, 403, 429].includes(err.status)) {
+                apiDisabled = true;
+                console.log('FreeAstroAPI kullanılamıyor, yerel hesaplamaya geçildi.');
+            }
+        }
+    }
+    return { chart: computeNatal(b), source: 'local' };
 }
 
 async function processPendingNatal() {
     const pending = await db.collection('users')
         .where('natalStatus', '==', 'pending')
-        .limit(MAX_NATAL_PER_RUN)
+        .limit(MAX_PENDING_PER_RUN)
         .get();
     if (pending.empty) { console.log('Bekleyen doğum haritası yok.'); return; }
 
-    let fetched = 0;
+    const done = { freeastroapi: 0, local: 0 };
     for (const doc of pending.docs) {
         const user = doc.data();
         const b = user.birthInfo;
@@ -104,51 +121,44 @@ async function processPendingNatal() {
         }
         const key = inputKey(b);
         if (user.natalChart && user.natalChart.inputKey === key) {
-            await doc.ref.update({ natalStatus: 'ready' }); // değişiklik yok, kota harcama
+            await doc.ref.update({ natalStatus: 'ready' }); // değişiklik yok
             continue;
         }
         try {
-            const chart = pickChart(await fetchNatal(b));
+            const { chart, source } = await getNatal(b);
             await doc.ref.update({
-                natalChart: { ...chart, inputKey: key, source: 'freeastroapi', fetchedAt: FieldValue.serverTimestamp() },
+                natalChart: { ...chart, inputKey: key, source, houseSystem: 'placidus', fetchedAt: FieldValue.serverTimestamp() },
                 natalStatus: 'ready',
                 natalAttempts: 0,
                 natalError: FieldValue.delete()
             });
-            fetched++;
+            done[source]++;
         } catch (err) {
             console.error(doc.id, err.message);
-            if (err.status === 429) { console.error('Kota/limit doldu, durduruluyor.'); break; }
             const attempts = (user.natalAttempts || 0) + 1;
             await doc.ref.update({
                 natalAttempts: attempts,
                 natalStatus: attempts >= MAX_ATTEMPTS ? 'error' : 'pending',
-                natalError: err.message.slice(0, 300)
+                natalError: String(err.message).slice(0, 300)
             });
         }
     }
-    console.log(`Doğum haritası çekildi: ${fetched}`);
+    console.log(`Doğum haritası: FreeAstroAPI ${done.freeastroapi}, yerel ${done.local}`);
 }
 
-// Günün gezegen konumları (Greenwich, 12:00 UTC), herkes için ortak.
+// Günün gezegen konumları (12:00 UTC), herkes için ortak.
 async function processDailySky() {
     const now = new Date();
     const id = now.toISOString().slice(0, 10);
     const ref = db.collection('astroDaily').doc(id);
     if ((await ref.get()).exists) return;
 
-    const data = await callApi('/api/v1/natal/calculate', {
-        year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate(),
-        hour: 12, minute: 0, time_known: true,
-        city: 'Greenwich', lat: 51.4779, lng: 0, tz_str: 'UTC',
-        include_features: ['chiron', 'lilith', 'true_node']
-    });
-    const chart = pickChart(data);
+    const sky = computeSky(new Date(id + 'T12:00:00Z'));
     await ref.set({
         date: id,
-        planets: chart.planets,
-        aspects: chart.aspects,
-        source: 'freeastroapi',
+        planets: sky.planets,
+        aspects: sky.aspects,
+        source: 'local',
         fetchedAt: FieldValue.serverTimestamp()
     });
     console.log(`Günlük gökyüzü kaydedildi: ${id}`);

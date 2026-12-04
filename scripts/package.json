@@ -10,6 +10,7 @@
     "fetch-natal": "node fetch-natal.js"
   },
   "dependencies": {
+    "astronomy-engine": "^2.1.19",
     "firebase-admin": "^13.0.0"
   }
 }
