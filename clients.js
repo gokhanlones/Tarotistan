@@ -1,9 +1,13 @@
 // Astrologlar: sidebar'daki "Astrologlar" bağlantısı alttan yükselen bir sayfa açar.
-// Yüksekliği içeriğe göre; şimdilik danışana tıklama özelliği yok.
+// Yüksekliği içeriğe göre; bir astroloğa tıklayınca astrolog.html?id=... (randevu sayfası) açılır.
+window.ASTROLOGERS = [
+    { id: '1', name: 'Tuğba Şenol', photo: 'danisan1.jpg' }
+];
+window.astrologerInitials = function (name) {
+    return name.split(/\s+/).map(w => w.charAt(0)).join('').slice(0, 2).toLocaleUpperCase('tr-TR');
+};
 (function () {
-    const CLIENTS = [
-        { name: 'Tuğba Şenol', photo: 'danisan1.jpg' }
-    ];
+    const CLIENTS = window.ASTROLOGERS;
 
     const css = `
         .clients-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 300;
@@ -22,7 +26,8 @@
             display: flex; align-items: center; justify-content: center; }
         .clients-close svg { width: 22px; height: 22px; stroke: #000; stroke-width: 2.2; stroke-linecap: round; }
         .clients-list { display: flex; flex-direction: column; }
-        .client-row { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+        .client-row { display: flex; align-items: center; gap: 14px; padding: 8px 0; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+        .client-row:active { opacity: 0.6; }
         .client-photo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
             background: #ececf0; display: flex; align-items: center; justify-content: center;
             font-size: 1.05rem; font-weight: 700; color: #555; }
@@ -31,10 +36,6 @@
     const style = document.createElement('style');
     style.textContent = css;
     document.head.appendChild(style);
-
-    function initials(name) {
-        return name.split(/\s+/).map(w => w.charAt(0)).join('').slice(0, 2).toLocaleUpperCase('tr-TR');
-    }
 
     function build() {
         const overlay = document.createElement('div');
@@ -53,8 +54,9 @@
             <div class="clients-list"></div>`;
         const list = sheet.querySelector('.clients-list');
         CLIENTS.forEach(c => {
-            const row = document.createElement('div');
+            const row = document.createElement('a');
             row.className = 'client-row';
+            row.href = 'astrolog.html?id=' + encodeURIComponent(c.id);
             const img = document.createElement('img');
             img.className = 'client-photo';
             img.alt = '';
@@ -63,7 +65,7 @@
             img.onerror = () => {
                 const ph = document.createElement('div');
                 ph.className = 'client-photo';
-                ph.textContent = initials(c.name);
+                ph.textContent = window.astrologerInitials(c.name);
                 img.replaceWith(ph);
             };
             const name = document.createElement('div');
