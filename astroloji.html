@@ -55,19 +55,14 @@
             padding: 0 24px;
             text-align: center;
         }
-        .coming-soon img {
-            width: 96px; height: 96px;
-            opacity: 0.85;
-        }
-        .coming-soon-title {
-            font-size: 0.8rem; color: #888;
-            text-transform: uppercase; letter-spacing: 2px;
-        }
         .coming-soon-text {
             font-size: 1.6rem; font-weight: 700;
             letter-spacing: 2px;
             color: #000;
+            opacity: 0;
         }
+        .coming-soon-text.show { animation: comingSoonFade 1s ease-in forwards; }
+        @keyframes comingSoonFade { to { opacity: 1; } }
 
         /* Alt navigasyon */
         .bottom-nav {
@@ -130,8 +125,6 @@
     </div>
 
     <div class="coming-soon">
-        <img src="compass.svg" alt="">
-        <div class="coming-soon-title" id="astrologyTitle">Astroloji</div>
         <div class="coming-soon-text" id="comingSoonText">Yakında</div>
     </div>
 
@@ -170,7 +163,6 @@
 
     <script>
         document.documentElement.lang = getLang();
-        document.getElementById('astrologyTitle').textContent = t('astrologyTitle');
         document.getElementById('comingSoonText').textContent = t('comingSoon');
         document.getElementById('navAstrology').setAttribute('aria-label', t('navAstrologyLabel'));
         document.getElementById('navHome').setAttribute('aria-label', t('navHomeLabel'));
@@ -192,6 +184,7 @@
         firebase.auth().onAuthStateChanged(function(user) {
             if (!user) { window.location.href = 'auth.html'; return; }
             document.getElementById('authCheck').classList.add('hidden');
+            document.getElementById('comingSoonText').classList.add('show');
         });
     </script>
 </body>
