@@ -6,7 +6,8 @@
     "node": "22"
   },
   "scripts": {
-    "send-reminders": "node send-reminders.js"
+    "send-reminders": "node send-reminders.js",
+    "fetch-natal": "node fetch-natal.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0"
