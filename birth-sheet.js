@@ -1,8 +1,39 @@
 // Doğum Bilgileri: sidebar'daki "Doğum Tarihi" bağlantısı alttan yükselen, içeriği kadar
 // yüksek bir sayfa açar. Doğum tarihi, doğum yeri ve doğum saati alt alta.
 // Kaydedince users/{uid}.birthInfo'ya (merge) yazar ve 'birthinfo-saved' olayı yayar.
+// Üç bilgi de zorunlu. Doğum yeri, yazarken çıkan listeden seçilir (Open-Meteo Geocoding,
+// anahtarsız ve ücretsiz); seçilen yerin enlem, boylam ve saat dilimi de kaydedilir. Bilgileri eksik kullanıcıda:
+//  - alt bardaki astroloji butonu pasif olur (html.birth-incomplete),
+//  - <script src="birth-sheet.js" data-auto-open> olan sayfada (ana sayfa) bu sayfa otomatik açılır,
+//  - <script ... data-require-complete> olan sayfadan (astroloji) ana sayfaya yönlendirilir.
 (function () {
+    const script = document.currentScript;
+    const AUTO_OPEN = script && script.hasAttribute('data-auto-open');
+    const REQUIRE = script && script.hasAttribute('data-require-complete');
+    const CACHE_KEY = 'mistix_birthComplete';
+
+    function isComplete(b) {
+        return !!(b && b.day && b.month && b.year && (b.place || b.city) &&
+            typeof b.latitude === 'number' && typeof b.longitude === 'number' &&
+            Number.isInteger(b.hour) && Number.isInteger(b.minute));
+    }
+    function setStatus(complete) {
+        document.documentElement.classList.toggle('birth-incomplete', !complete);
+        try { localStorage.setItem(CACHE_KEY, complete ? '1' : '0'); } catch (e) {}
+        const nav = document.getElementById('navAstrology');
+        if (nav) {
+            if (complete) { nav.removeAttribute('aria-disabled'); nav.removeAttribute('tabindex'); }
+            else { nav.setAttribute('aria-disabled', 'true'); nav.setAttribute('tabindex', '-1'); }
+        }
+    }
+    // Önbellekteki son durumu hemen uygula (sayfa açılırken buton yanıp sönmesin)
+    try {
+        if (localStorage.getItem(CACHE_KEY) === '0') document.documentElement.classList.add('birth-incomplete');
+        if (REQUIRE && localStorage.getItem(CACHE_KEY) === '0') location.replace('dashboard.html');
+    } catch (e) {}
+
     const css = `
+        html.birth-incomplete #navAstrology { opacity: 0.3; pointer-events: none; filter: grayscale(1); }
         .birth-sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 300;
             opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
         .birth-sheet-overlay.active { opacity: 1; visibility: visible; transition: opacity 0.3s ease; }
@@ -26,6 +57,15 @@
             outline: none; -webkit-appearance: none; appearance: none; }
         .birth-sheet-input:focus { border-color: #000; }
         .birth-sheet-input::placeholder { color: #aaa; }
+        .birth-place-wrap { position: relative; }
+        .birth-place-list { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid #e8e8ed; border-radius: 10px;
+            overflow: hidden; background: #fff; }
+        .birth-place-list:empty { display: none; }
+        .birth-place-list li { padding: 10px 12px; font-size: 0.95rem; color: #000; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+        .birth-place-list li:last-child { border-bottom: none; }
+        .birth-place-list li:active, .birth-place-list li:hover { background: #f5f5f7; }
+        .birth-place-list li small { color: #888; font-size: 0.8rem; }
+        .birth-place-list li.info { color: #888; cursor: default; background: none; }
         .birth-sheet-save { width: 100%; margin-top: 4px; padding: 14px; background: #000; color: #fff; border: none;
             border-radius: 10px; font-family: 'Times New Roman', Times, serif; font-size: 1rem; font-weight: 700; cursor: pointer; }
         .birth-sheet-save:disabled { background: #ccc; }
@@ -64,7 +104,10 @@
             </div>
             <div class="birth-sheet-field">
                 <div class="birth-sheet-label" data-l="place"></div>
-                <input class="birth-sheet-input" id="bsPlace" type="text" autocomplete="off">
+                <div class="birth-place-wrap">
+                    <input class="birth-sheet-input" id="bsPlace" type="text" autocomplete="off" autocapitalize="words" spellcheck="false">
+                    <ul class="birth-place-list" id="bsPlaceList"></ul>
+                </div>
             </div>
             <div class="birth-sheet-field">
                 <div class="birth-sheet-label" data-l="time"></div>
@@ -80,17 +123,71 @@
         sheet.querySelector('#bsDay').placeholder   = tr('birthDay', 'Gün');
         sheet.querySelector('#bsMonth').placeholder = tr('birthMonth', 'Ay');
         sheet.querySelector('#bsYear').placeholder  = tr('birthYear', 'Yıl');
-        sheet.querySelector('#bsPlace').placeholder = en ? 'City, country' : 'Şehir, ülke';
+        sheet.querySelector('#bsPlace').placeholder = en ? 'Type a city or district' : 'İl veya ilçe yazın';
         sheet.querySelector('#bsSave').textContent  = tr('birthSaveBtn', 'Kaydet');
         document.body.append(overlay, sheet);
         overlay.addEventListener('click', closeBirthSheet);
         sheet.querySelector('.birth-sheet-close').addEventListener('click', closeBirthSheet);
         sheet.querySelector('#bsSave').addEventListener('click', save);
+        const placeInput = sheet.querySelector('#bsPlace');
+        placeInput.addEventListener('input', () => { selectedPlace = null; schedulePlaceSearch(placeInput.value); });
         return { overlay, sheet };
     }
 
     function $(id) { return els.sheet.querySelector('#' + id); }
     function setMsg(text, kind) { const m = $('bsMsg'); m.textContent = text; m.className = 'birth-sheet-msg' + (kind ? ' ' + kind : ''); }
+
+    // ---- Doğum yeri arama (Open-Meteo Geocoding API) ----
+    let selectedPlace = null, searchTimer = null, searchSeq = 0;
+    function placeLabel(r) {
+        const parts = [r.name];
+        if (r.admin2 && r.admin2 !== r.name) parts.push(r.admin2);
+        if (r.admin1 && r.admin1 !== r.name && r.admin1 !== r.admin2) parts.push(r.admin1);
+        if (r.country) parts.push(r.country);
+        return parts.join(', ');
+    }
+    function renderPlaces(items, info) {
+        const list = $('bsPlaceList');
+        list.innerHTML = '';
+        if (info) { const li = document.createElement('li'); li.className = 'info'; li.textContent = info; list.appendChild(li); return; }
+        items.forEach(r => {
+            const li = document.createElement('li');
+            const label = placeLabel(r);
+            const i = label.indexOf(', ');
+            li.textContent = i > 0 ? label.slice(0, i) : label;
+            if (i > 0) { const sm = document.createElement('small'); sm.textContent = ' ' + label.slice(i + 2); li.appendChild(sm); }
+            li.addEventListener('click', () => {
+                selectedPlace = { place: label, latitude: r.latitude, longitude: r.longitude, timezone: r.timezone || null,
+                    country: r.country || null, countryCode: r.country_code || null, admin1: r.admin1 || null, admin2: r.admin2 || null };
+                $('bsPlace').value = label;
+                list.innerHTML = '';
+            });
+            list.appendChild(li);
+        });
+    }
+    function schedulePlaceSearch(q) {
+        clearTimeout(searchTimer);
+        q = q.trim();
+        if (q.length < 2) { renderPlaces([]); return; }
+        searchTimer = setTimeout(() => searchPlaces(q), 300);
+    }
+    async function searchPlaces(q) {
+        const seq = ++searchSeq;
+        const en = typeof getLang === 'function' && getLang() === 'en';
+        try {
+            const url = 'https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=' + (en ? 'en' : 'tr') +
+                '&name=' + encodeURIComponent(q);
+            const res = await fetch(url);
+            const data = await res.json();
+            if (seq !== searchSeq) return;
+            const results = (data.results || []).filter(r => typeof r.latitude === 'number');
+            // Türkiye'deki yerler önce
+            results.sort((a, b) => (b.country_code === 'TR') - (a.country_code === 'TR'));
+            renderPlaces(results.slice(0, 6), results.length ? null : (en ? 'No place found' : 'Yer bulunamadı'));
+        } catch (e) {
+            if (seq === searchSeq) renderPlaces([], en ? 'Search failed, try again' : 'Arama yapılamadı, tekrar deneyin');
+        }
+    }
 
     async function load() {
         const user = firebase.auth().currentUser;
@@ -104,6 +201,10 @@
             if (b.year) $('bsYear').value = b.year;
             const place = b.place || [b.city, b.country].filter(Boolean).join(', ');
             if (place) $('bsPlace').value = place;
+            if (place && typeof b.latitude === 'number' && typeof b.longitude === 'number') {
+                selectedPlace = { place, latitude: b.latitude, longitude: b.longitude, timezone: b.timezone || null,
+                    country: b.country || null, countryCode: b.countryCode || null, admin1: b.admin1 || null, admin2: b.admin2 || null };
+            }
             if (Number.isInteger(b.hour) && Number.isInteger(b.minute)) $('bsTime').value = pad(b.hour) + ':' + pad(b.minute);
         } catch (e) { console.log('Doğum bilgisi yükleme hatası:', e); }
     }
@@ -116,15 +217,26 @@
             setMsg(typeof getLang === 'function' && getLang() === 'en' ? 'Please enter a valid date of birth.' : 'Lütfen geçerli bir doğum tarihi girin.', 'error');
             return;
         }
-        const birthInfo = { day, month, year, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-        const place = $('bsPlace').value.trim();
-        if (place) birthInfo.place = place;
+        const en = typeof getLang === 'function' && getLang() === 'en';
+        if (!selectedPlace) {
+            setMsg($('bsPlace').value.trim()
+                ? (en ? 'Please pick your place of birth from the list.' : 'Lütfen doğum yerinizi listeden seçin.')
+                : (en ? 'Please enter your place of birth.' : 'Lütfen doğum yerinizi girin.'), 'error');
+            return;
+        }
         const time = $('bsTime').value;
-        if (/^\d{2}:\d{2}$/.test(time)) { birthInfo.hour = parseInt(time.slice(0, 2)); birthInfo.minute = parseInt(time.slice(3)); }
+        if (!/^\d{2}:\d{2}/.test(time)) { setMsg(en ? 'Please enter your time of birth.' : 'Lütfen doğum saatinizi girin.', 'error'); return; }
+        const birthInfo = {
+            day, month, year,
+            ...selectedPlace,
+            hour: parseInt(time.slice(0, 2)), minute: parseInt(time.slice(3, 5)),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
         const btn = $('bsSave');
         btn.disabled = true;
         try {
             await firebase.firestore().collection('users').doc(user.uid).set({ birthInfo }, { merge: true });
+            setStatus(true);
             setMsg(tr('birthSaved', 'Doğum bilgileriniz kaydedildi.'), 'success');
             const detail = { day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
             setTimeout(() => { closeBirthSheet(); document.dispatchEvent(new CustomEvent('birthinfo-saved', { detail })); }, 700);
@@ -138,6 +250,8 @@
     function openBirthSheet() {
         if (!els) els = build();
         setMsg('');
+        selectedPlace = null;
+        $('bsPlaceList').innerHTML = '';
         document.getElementById('sidebar')?.classList.remove('active');
         document.getElementById('sidebarOverlay')?.classList.remove('active');
         load();
@@ -150,6 +264,22 @@
         els.overlay.classList.remove('active');
         els.sheet.classList.remove('active');
     }
+    // Giriş yapan kullanıcının doğum bilgileri tamam mı? Değilse butonu pasifleştir / sayfayı aç
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof firebase === 'undefined' || !firebase.auth) return;
+        firebase.auth().onAuthStateChanged(async function (user) {
+            if (!user) return;
+            try {
+                const doc = await firebase.firestore().collection('users').doc(user.uid).get();
+                const complete = isComplete(doc.exists ? doc.data().birthInfo : null);
+                setStatus(complete);
+                if (!complete && REQUIRE) { location.replace('dashboard.html'); return; }
+                if (!complete && AUTO_OPEN) setTimeout(openBirthSheet, 400);
+            } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
+        });
+    });
+
+    window.isBirthInfoComplete = isComplete;
     window.openBirthSheet = openBirthSheet;
     window.closeBirthSheet = closeBirthSheet;
 })();
