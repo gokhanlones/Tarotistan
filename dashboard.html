@@ -319,7 +319,7 @@
         .sidebar {
             position: fixed; top: 0; left: 0; bottom: 0;
             width: 260px; background: #ffffff;
-            z-index: 151; transform: translateX(-100%);
+            z-index: 151; transform: translateX(calc(-100% - 32px)); /* kapalıyken gölgesi kenarda görünmesin */
             transition: transform 0.3s ease;
             display: flex; flex-direction: column;
             box-shadow: 4px 0 20px rgba(0,0,0,0.12);
