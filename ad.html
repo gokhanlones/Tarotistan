@@ -177,7 +177,7 @@
         const type   = sessionStorage.getItem('tarotReadingType');
         const intent = sessionStorage.getItem('tarotIntent');
 
-        if (!type) { window.location.href = 'dashboard.html'; }
+        if (!type) { window.location.href = 'tarot.html'; }
 
         document.getElementById('adText').textContent = type === 'single'
             ? 'Tek kart çekimi için kısa bir reklam izliyorsunuz.'
@@ -256,7 +256,7 @@
             const readingType = sessionStorage.getItem('tarotReadingType') || 'single';
             const isThree     = readingType === 'three';
 
-            if (!drawnCards.length) { window.location.href = 'dashboard.html'; return; }
+            if (!drawnCards.length) { window.location.href = 'tarot.html'; return; }
 
             try {
                 log('=== BAŞLADI ===');
