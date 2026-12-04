@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MISTI'X</title>
+    <script src="lang.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%;
+            background: #ffffff;
+            font-family: 'Times New Roman', Times, serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .topbar {
+            position: fixed; top: 0; left: 0; right: 0;
+            height: 60px;
+            background: #ffffff;
+            display: flex; align-items: center; justify-content: center;
+            padding: 0 16px;
+            z-index: 10;
+        }
+        .topbar-title {
+            font-size: 1.25rem; font-weight: 700;
+            letter-spacing: 3px;
+            color: #000;
+        }
+
+        /* Yakında */
+        .coming-soon {
+            position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 18px;
+            padding: 0 24px;
+            text-align: center;
+        }
+        .coming-soon img {
+            width: 96px; height: 96px;
+            opacity: 0.85;
+        }
+        .coming-soon-title {
+            font-size: 0.8rem; color: #888;
+            text-transform: uppercase; letter-spacing: 2px;
+        }
+        .coming-soon-text {
+            font-size: 1.6rem; font-weight: 700;
+            letter-spacing: 2px;
+            color: #000;
+        }
+
+        /* Alt navigasyon */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            height: 68px;
+            background: #ffffff;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+        }
+        .nav-btn {
+            background: none; border: none; padding: 0;
+            width: 44px; height: 44px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .nav-btn.active { background: #f2f2f5; }
+        .nav-btn img {
+            width: 34px; height: 34px;
+            object-fit: contain; border-radius: 6px;
+        }
+
+        /* Auth Spinner */
+        .auth-check { position: fixed; inset: 0; background: #fff; display: flex; align-items: center; justify-content: center; z-index: 200; }
+        .auth-check.hidden { display: none; }
+        .spinner { width: 40px; height: 40px; border: 3px solid #e8e8ed; border-top-color: #000; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="auth-check" id="authCheck">
+        <div class="spinner"></div>
+    </div>
+
+    <div class="topbar">
+        <div class="topbar-title">MISTI'X</div>
+    </div>
+
+    <div class="coming-soon">
+        <img src="compass.svg" alt="">
+        <div class="coming-soon-title" id="astrologyTitle">Astroloji</div>
+        <div class="coming-soon-text" id="comingSoonText">Yakında</div>
+    </div>
+
+    <!-- Alt navigasyon -->
+    <div class="bottom-nav">
+        <a href="astroloji.html" class="nav-btn active" id="navAstrology">
+            <img src="compass.svg" alt="">
+        </a>
+        <a href="dashboard.html" class="nav-btn" id="navHome">
+            <img src="cardsinfo.png" alt="">
+        </a>
+    </div>
+
+    <script>
+        document.documentElement.lang = getLang();
+        document.getElementById('astrologyTitle').textContent = t('astrologyTitle');
+        document.getElementById('comingSoonText').textContent = t('comingSoon');
+        document.getElementById('navAstrology').setAttribute('aria-label', t('navAstrologyLabel'));
+        document.getElementById('navHome').setAttribute('aria-label', t('navHomeLabel'));
+
+        firebase.auth().onAuthStateChanged(function(user) {
+            if (!user) { window.location.href = 'auth.html'; return; }
+            document.getElementById('authCheck').classList.add('hidden');
+        });
+    </script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>TAROT'S</title>
+    <title>MISTI'X</title>
     <script src="lang.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -199,13 +199,16 @@
     </div>
 
     <div class="bottom-nav">
+        <a href="astroloji.html" class="nav-btn" id="navAstrology" aria-label="Astroloji" style="text-decoration: none; display: flex;">
+            <img src="compass.svg" alt="Astroloji">
+        </a>
         <button class="nav-btn" id="navHome" onclick="window.location.href='dashboard.html'">
             <img src="cardsinfo.png" alt="">
         </button>
     </div>
 
     <script>
-        document.getElementById('topbarTitle').textContent = 'TAROT\'S';
+        document.getElementById('topbarTitle').textContent = 'MISTI\'X';
         document.getElementById('menuBtn').setAttribute('aria-label', t('menuLabel'));
         document.getElementById('navHome').setAttribute('aria-label', t('navHomeLabel'));
 

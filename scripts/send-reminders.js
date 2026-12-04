@@ -75,7 +75,7 @@ async function sendDailyReadingReminders() {
             await messaging.send({
                 token: user.fcmToken,
                 data: {
-                    title: 'TAROTISTAN 🔮',
+                    title: "MISTI'X 🔮",
                     body,
                     url: APP_URL + 'dashboard.html'
                 },
