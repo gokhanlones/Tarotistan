@@ -24,7 +24,11 @@ const API_BASE = 'https://api.freeastroapi.com';
 const MAX_NATAL_PER_RUN = 10;
 const MAX_ATTEMPTS = 3;
 
-const API_KEY = process.env.FREEASTRO_API_KEY;
+// Secret'a yapıştırırken baştaki/sondaki boşluk, satır sonu veya tırnak
+// gelebiliyor; bunları temizleriz.
+const API_KEY = (process.env.FREEASTRO_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+// Tanı için: anahtarın tamamını değil, sadece uzunluğunu ve ilk 4 karakterini yaz.
+console.log(`FreeAstroAPI anahtarı: ${API_KEY.length} karakter, ${API_KEY.slice(0, 4)}…`);
 if (!process.env.FIREBASE_SERVICE_ACCOUNT || !API_KEY) {
     console.error('FIREBASE_SERVICE_ACCOUNT veya FREEASTRO_API_KEY tanımlı değil.');
     process.exit(1);
