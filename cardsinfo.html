@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MISTI'X</title>
     <script src="lang.js"></script>
+    <script>
+        // ?embed=1: başka sayfadaki alttan yükselen "Kartlar" sayfasının içinde gösteriliyor
+        if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
+    </script>
     <script src="clients.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -181,6 +185,10 @@
             border-radius: 50%;
         }
         .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
+        /* Gömülü görünüm: barlar ve sidebar yok, sadece kart listesi */
+        html.embed .topbar, html.embed .bottom-nav, html.embed .sidebar, html.embed .sidebar-overlay { display: none !important; }
+        html.embed .content { padding: 4px 12px 24px; }
+        html.embed .detail-overlay { padding-top: 16px; }
     </style>
 </head>
 <body>
@@ -240,7 +248,7 @@
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header" id="sidebarHeader">MISTI'X</div>
         <div class="sidebar-menu">
-            <div class="sidebar-item active-page" onclick="window.location.href='cardsinfo.html'">
+            <div class="sidebar-item active-page" onclick="closeSidebar()">
                 <span id="sidebarCardsText">Kartlar</span>
             </div>
             <div class="sidebar-item" onclick="openClients()">
