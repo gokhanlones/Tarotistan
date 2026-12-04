@@ -85,7 +85,7 @@
         }
         .card-area {
             display: flex; flex-direction: column; align-items: center;
-            gap: 30px;
+            gap: 44px;
             padding: 8px 4px;
             cursor: pointer;
             -webkit-tap-highlight-color: transparent;
@@ -119,14 +119,20 @@
             0%, 100% { transform: translateY(4px); }
             50%      { transform: translateY(-8px); }
         }
-        .timeline-icon { width: 170px; height: 32px; display: block; overflow: visible; }
-        /* Üç kart işareti: < ● > soldan sağa sırayla, toplam ~1 sn'de belirir */
-        .slide.active .card-symbol.sequential { transition: none; }
-        .timeline-icon .ti { opacity: 0; }
-        .slide.active .timeline-icon .ti { animation: tiFadeIn 0.34s ease forwards; }
-        .slide.active .timeline-icon .ti-1 { animation-delay: 0.3s; }
-        .slide.active .timeline-icon .ti-2 { animation-delay: 0.63s; }
-        .slide.active .timeline-icon .ti-3 { animation-delay: 0.96s; }
+        .timeline-icon { width: 240px; height: 32px; display: block; overflow: visible; }
+        /* Üç kart: < ● > ve altındaki Geçmiş / Şimdi / Gelecek aynı sütunlarda,
+           soldan sağa çift çift, toplam ~1 sn'de sırayla belirir */
+        .timeline-words {
+            width: 240px;
+            display: grid; grid-template-columns: repeat(3, 1fr);
+        }
+        .timeline-words span { text-align: center; }
+        .slide.active .sequential { transition: none; }
+        .ti { opacity: 0; }
+        .slide.active .ti { animation: tiFadeIn 0.34s ease forwards; }
+        .slide.active .ti-1 { animation-delay: 0.3s; }
+        .slide.active .ti-2 { animation-delay: 0.63s; }
+        .slide.active .ti-3 { animation-delay: 0.96s; }
         @keyframes tiFadeIn { to { opacity: 1; } }
 
         .horoscope-area {
@@ -492,14 +498,14 @@
                 <div class="slide" data-type="three">
                     <div class="card-area" id="threeCardOption">
                         <div class="card-symbol sequential">
-                            <svg class="timeline-icon" viewBox="0 0 170 32" aria-hidden="true">
-                                <path class="ti ti-1" d="M22 6 L4 16 L22 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                                <circle class="ti ti-2" cx="85" cy="16" r="9" fill="#000"/>
-                                <path class="ti ti-3" d="M148 6 L166 16 L148 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                            <svg class="timeline-icon" viewBox="0 0 240 32" aria-hidden="true">
+                                <path class="ti ti-1" d="M49 6 L31 16 L49 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                                <circle class="ti ti-2" cx="120" cy="16" r="9" fill="#000"/>
+                                <path class="ti ti-3" d="M191 6 L209 16 L191 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
                         <img src="threecards.png" class="card-img" alt="Üç Kart" draggable="false">
-                        <div class="card-text">Geçmiş Şimdi Gelecek</div>
+                        <div class="card-text timeline-words sequential"><span class="ti ti-1">Geçmiş</span><span class="ti ti-2">Şimdi</span><span class="ti ti-3">Gelecek</span></div>
                     </div>
                 </div>
             </div>
