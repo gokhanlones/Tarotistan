@@ -118,9 +118,13 @@
             -webkit-user-drag: none;
         }
         /* Aktif olmayan slaytta yelpaze gizli; sadece açılış ipucunda görünür.
-           Kayarken solmaz: kaydırma bitip kenara çekilince anında gizlenir (.leaving) */
+           Kullanıcı bir kez kaydırdıktan sonra (.swiped) belirme/kaybolma yok:
+           iki slayt da tamamen görünür ve sadece kayar */
         .slide:not(.active) .fan-card { opacity: 0; }
-        .slide.leaving .fan-card { opacity: 1; animation: none; }
+        .carousel.swiped .fan-card, .carousel.swiped .card-img,
+        .carousel.swiped .card-symbol, .carousel.swiped .card-text, .carousel.swiped .ti {
+            opacity: 1 !important; animation: none !important; transition: none !important;
+        }
         .carousel.peeking .slide:not(.active) .fan-card { opacity: 1; }
         .fan-1 { transform: rotate(-16deg); z-index: 1; }
         .fan-2 { transform: rotate(0deg);   z-index: 2; }
@@ -653,17 +657,11 @@
             const w = carousel.clientWidth, sw = slides[0].offsetWidth;
             return (w - sw) / 2 - index * sw;
         }
-        let leavingTimer = null;
         function goToSlide(index) {
             const prev = currentSlide;
             currentSlide = Math.max(0, Math.min(slides.length - 1, index));
-            if (prev !== currentSlide) {
-                // Çıkan kart kayarken görünür kalsın, kayma bitince (0,4 sn) gizlensin
-                slides.forEach(sl => sl.classList.remove('leaving'));
-                slides[prev].classList.add('leaving');
-                clearTimeout(leavingTimer);
-                leavingTimer = setTimeout(() => slides[prev].classList.remove('leaving'), 450);
-            }
+            // Belirme animasyonları sadece sayfa ilk açılınca; ilk kaydırmadan sonra düz kayma
+            if (prev !== currentSlide) carousel.classList.add('swiped');
             track.style.transform = `translateX(${slideOffset(currentSlide)}px)`;
             slides.forEach((sl, i) => sl.classList.toggle('active', i === currentSlide));
         }
