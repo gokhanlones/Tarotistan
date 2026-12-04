@@ -129,10 +129,11 @@
         .timeline-words span { text-align: center; }
         .slide.active .sequential { transition: none; }
         .ti { opacity: 0; }
-        .slide.active .ti { animation: tiFadeIn 0.34s ease forwards; }
+        /* Yumuşak ve iç içe: her biri 0,8 sn'de belirir, bir sonraki öncekinin yarısında başlar */
+        .slide.active .ti { animation: tiFadeIn 0.8s ease-in-out forwards; }
         .slide.active .ti-1 { animation-delay: 0.3s; }
-        .slide.active .ti-2 { animation-delay: 0.63s; }
-        .slide.active .ti-3 { animation-delay: 0.96s; }
+        .slide.active .ti-2 { animation-delay: 0.65s; }
+        .slide.active .ti-3 { animation-delay: 1.0s; }
         @keyframes tiFadeIn { to { opacity: 1; } }
 
         .horoscope-area {
