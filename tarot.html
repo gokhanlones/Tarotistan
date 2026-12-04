@@ -79,8 +79,9 @@
         }
         .carousel-track.dragging { transition: none; }
         .slide {
-            /* Komşu kart ekranın hemen dışında kalsın diye slayt, ekranın yarısı + en geniş kartın yarısı kadar */
-            flex: 0 0 calc(50% + 92px);
+            /* Komşu tek kart ekranın hemen dışında kalsın diye slayt, ekranın yarısı + kart genişliğinin yarısı kadar.
+               Yelpaze aktif değilken gizli olduğu için onu hesaba katmaya gerek yok. */
+            flex: 0 0 calc(50% + 62px);
             display: flex; justify-content: center;
         }
         .card-area {
@@ -101,6 +102,37 @@
             pointer-events: none;
             -webkit-user-drag: none;
         }
+        /* Üç kart: tek kart görseli üç kez, yelpaze gibi açılı ve üst üste */
+        .card-fan {
+            position: relative;
+            width: 240px; height: 180px;
+            filter: none;
+        }
+        .fan-card {
+            position: absolute; left: 50%; top: 0;
+            height: 180px; width: auto;
+            margin-left: -56px;           /* kart genişliğinin yarısı (113px) */
+            transform-origin: 50% 135%;   /* dönme noktası kartın biraz altında: yelpaze */
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.28));
+            pointer-events: none;
+            -webkit-user-drag: none;
+        }
+        /* Aktif olmayan slaytta yelpaze gizli; sadece açılış ipucunda görünür */
+        .slide:not(.active) .fan-card { opacity: 0; transition: opacity 0.5s ease; }
+        .carousel.peeking .slide:not(.active) .fan-card { opacity: 1; }
+        .fan-1 { transform: rotate(-16deg); z-index: 1; }
+        .fan-2 { transform: rotate(0deg);   z-index: 2; }
+        .fan-3 { transform: rotate(16deg);  z-index: 3; }
+        /* Slayt açılınca kartlar soldan sağa, ikon ve yazılarla aynı anda yumuşakça açılır */
+        .slide.active .fan-card { animation: fanIn 0.8s ease-in-out both; }
+        .slide.active .fan-1 { --fan-rot: -16deg; animation-delay: 0.3s; }
+        .slide.active .fan-2 { --fan-rot: 0deg;   animation-delay: 0.65s; }
+        .slide.active .fan-3 { --fan-rot: 16deg;  animation-delay: 1.0s; }
+        @keyframes fanIn {
+            from { opacity: 0; transform: rotate(calc(var(--fan-rot) * 0.4)) translateY(6px); }
+            to   { opacity: 1; transform: rotate(var(--fan-rot)); }
+        }
+
         .card-text {
             text-align: center;
             font-size: 1rem; font-weight: 700;
@@ -505,7 +537,11 @@
                                 <path class="ti ti-3" d="M191 6 L209 16 L191 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
                         </div>
-                        <img src="threecards.png" class="card-img" alt="Üç Kart" draggable="false">
+                        <div class="card-img card-fan" role="img" aria-label="Üç Kart">
+                            <img src="onecard.png" class="fan-card fan-1" alt="" draggable="false">
+                            <img src="onecard.png" class="fan-card fan-2" alt="" draggable="false">
+                            <img src="onecard.png" class="fan-card fan-3" alt="" draggable="false">
+                        </div>
                         <div class="card-text timeline-words sequential"><span class="ti ti-1">Geçmiş</span><span class="ti ti-2">Şimdi</span><span class="ti ti-3">Gelecek</span></div>
                     </div>
                 </div>
@@ -626,12 +662,14 @@
             if (!next) return;
             const img = next.querySelector('.card-img');
             const hiddenBy = img.getBoundingClientRect().left - carousel.getBoundingClientRect().right;
-            const shift = Math.max(24, hiddenBy + 44);
+            const shift = Math.min(60, Math.max(24, hiddenBy + 44));
             const base = slideOffset(currentSlide);
+            carousel.classList.add('peeking');
             track.style.transition = 'transform 0.6s ease-in-out';
             track.style.transform = `translateX(${base - shift}px)`;
             setTimeout(() => {
                 track.style.transform = `translateX(${base}px)`;
+                carousel.classList.remove('peeking');
                 setTimeout(() => { track.style.transition = ''; }, 650);
             }, 750);
         }
