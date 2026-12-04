@@ -171,6 +171,19 @@
         }
         .btn-continue img { width: 100%; height: 100%; border-radius: 50%; display: block; }
         .btn-continue.visible { display: flex; }
+        /* Göz ikonu alanı (sonuç varsa görünür, yoksa yeri korunur) */
+        .topbar-icon {
+            width: 40px; height: 40px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .topbar-icon img {
+            width: 28px; height: 28px;
+            object-fit: contain;
+            border-radius: 50%;
+        }
+        .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
     </style>
 </head>
 <body>
@@ -180,6 +193,9 @@
             <span></span><span></span><span></span>
         </button>
         <div class="topbar-title" id="topbarTitle"></div>
+        <div class="topbar-icon hidden" id="topbarIcon">
+            <img src="eye_icon_circle.png" alt="Sonuçlar">
+        </div>
         <div class="topbar-right">
             <button class="turn-btn" id="turnBtn" aria-label="Çarka dön">
                 <img src="turn.png" alt="">

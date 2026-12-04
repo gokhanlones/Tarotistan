@@ -58,7 +58,7 @@
             object-fit: contain;
             border-radius: 50%;
         }
-        .topbar-icon.hidden { display: none; }
+        .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
 
         .content {
             padding: 76px 16px 88px;
@@ -455,6 +455,9 @@
             <span></span><span></span><span></span>
         </button>
         <div class="topbar-title" id="dashboardTitle"></div>
+        <div class="topbar-icon hidden" id="topbarIcon">
+            <img src="eye_icon_circle.png" alt="Sonuçlar">
+        </div>
     </div>
 
     <div class="content">
