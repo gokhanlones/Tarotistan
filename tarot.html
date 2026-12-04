@@ -175,6 +175,12 @@
         .slide.active .ti-2 { animation-delay: 0.65s; }
         .slide.active .ti-3 { animation-delay: 1.0s; }
         @keyframes tiFadeIn { to { opacity: 1; } }
+        /* Oklar soru işaretinin salınımı gibi (2,6 sn), aynı anda dışa açılıp içe yaklaşır */
+        .swing { animation: 2.6s ease-in-out infinite; }
+        .swing-l { animation-name: swingL; }
+        .swing-r { animation-name: swingR; }
+        @keyframes swingL { 0%, 100% { transform: translateX(2px); } 50% { transform: translateX(-8px); } }
+        @keyframes swingR { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(8px); } }
 
         .horoscope-area {
             display: flex;
@@ -540,9 +546,9 @@
                     <div class="card-area" id="threeCardOption">
                         <div class="card-symbol sequential">
                             <svg class="timeline-icon" viewBox="0 0 240 32" aria-hidden="true">
-                                <path class="ti ti-1" d="M49 6 L31 16 L49 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                                <g class="swing swing-l"><path class="ti ti-1" d="M49 6 L31 16 L49 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
                                 <circle class="ti ti-2" cx="120" cy="16" r="9" fill="#000"/>
-                                <path class="ti ti-3" d="M191 6 L209 16 L191 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                                <g class="swing swing-r"><path class="ti ti-3" d="M191 6 L209 16 L191 26" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
                             </svg>
                         </div>
                         <div class="card-img card-fan" role="img" aria-label="Üç Kart">
@@ -748,7 +754,8 @@
             await checkLastReading(user.uid);
             document.getElementById('authCheck').classList.add('hidden');
             carousel.classList.add('ready');
-            setTimeout(peekNextSlide, 700);
+            // İpucu, açılış animasyonu bittikten sonra (tek kart ~1,3 sn, üç kart ~1,8 sn)
+            setTimeout(peekNextSlide, slides[0].dataset.type === 'three' ? 2000 : 1500);
         });
 
         async function checkLastReading(userId) {
