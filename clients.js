@@ -1,4 +1,4 @@
-// Danışanlar: sidebar'daki "Danışanlar" bağlantısı alttan yükselen bir sayfa açar.
+// Astrologlar: sidebar'daki "Astrologlar" bağlantısı alttan yükselen bir sayfa açar.
 // Yüksekliği içeriğe göre; şimdilik danışana tıklama özelliği yok.
 (function () {
     const CLIENTS = [
@@ -42,10 +42,10 @@
         const sheet = document.createElement('div');
         sheet.className = 'clients-sheet';
         sheet.setAttribute('role', 'dialog');
-        sheet.setAttribute('aria-label', 'Danışanlar');
+        sheet.setAttribute('aria-label', 'Astrologlar');
         sheet.innerHTML = `
             <div class="clients-head">
-                <div class="clients-title">Danışanlar</div>
+                <div class="clients-title">Astrologlar</div>
                 <button class="clients-close" aria-label="Kapat">
                     <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
