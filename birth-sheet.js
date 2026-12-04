@@ -1,8 +1,37 @@
 // Doğum Bilgileri: sidebar'daki "Doğum Tarihi" bağlantısı alttan yükselen, içeriği kadar
 // yüksek bir sayfa açar. Doğum tarihi, doğum yeri ve doğum saati alt alta.
 // Kaydedince users/{uid}.birthInfo'ya (merge) yazar ve 'birthinfo-saved' olayı yayar.
+// Üç bilgi de zorunlu. Bilgileri eksik kullanıcıda:
+//  - alt bardaki astroloji butonu pasif olur (html.birth-incomplete),
+//  - <script src="birth-sheet.js" data-auto-open> olan sayfada (ana sayfa) bu sayfa otomatik açılır,
+//  - <script ... data-require-complete> olan sayfadan (astroloji) ana sayfaya yönlendirilir.
 (function () {
+    const script = document.currentScript;
+    const AUTO_OPEN = script && script.hasAttribute('data-auto-open');
+    const REQUIRE = script && script.hasAttribute('data-require-complete');
+    const CACHE_KEY = 'mistix_birthComplete';
+
+    function isComplete(b) {
+        return !!(b && b.day && b.month && b.year && (b.place || b.city) &&
+            Number.isInteger(b.hour) && Number.isInteger(b.minute));
+    }
+    function setStatus(complete) {
+        document.documentElement.classList.toggle('birth-incomplete', !complete);
+        try { localStorage.setItem(CACHE_KEY, complete ? '1' : '0'); } catch (e) {}
+        const nav = document.getElementById('navAstrology');
+        if (nav) {
+            if (complete) { nav.removeAttribute('aria-disabled'); nav.removeAttribute('tabindex'); }
+            else { nav.setAttribute('aria-disabled', 'true'); nav.setAttribute('tabindex', '-1'); }
+        }
+    }
+    // Önbellekteki son durumu hemen uygula (sayfa açılırken buton yanıp sönmesin)
+    try {
+        if (localStorage.getItem(CACHE_KEY) === '0') document.documentElement.classList.add('birth-incomplete');
+        if (REQUIRE && localStorage.getItem(CACHE_KEY) === '0') location.replace('dashboard.html');
+    } catch (e) {}
+
     const css = `
+        html.birth-incomplete #navAstrology { opacity: 0.3; pointer-events: none; filter: grayscale(1); }
         .birth-sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 300;
             opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
         .birth-sheet-overlay.active { opacity: 1; visibility: visible; transition: opacity 0.3s ease; }
@@ -116,15 +145,21 @@
             setMsg(typeof getLang === 'function' && getLang() === 'en' ? 'Please enter a valid date of birth.' : 'Lütfen geçerli bir doğum tarihi girin.', 'error');
             return;
         }
-        const birthInfo = { day, month, year, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        const en = typeof getLang === 'function' && getLang() === 'en';
         const place = $('bsPlace').value.trim();
-        if (place) birthInfo.place = place;
+        if (!place) { setMsg(en ? 'Please enter your place of birth.' : 'Lütfen doğum yerinizi girin.', 'error'); return; }
         const time = $('bsTime').value;
-        if (/^\d{2}:\d{2}$/.test(time)) { birthInfo.hour = parseInt(time.slice(0, 2)); birthInfo.minute = parseInt(time.slice(3)); }
+        if (!/^\d{2}:\d{2}/.test(time)) { setMsg(en ? 'Please enter your time of birth.' : 'Lütfen doğum saatinizi girin.', 'error'); return; }
+        const birthInfo = {
+            day, month, year, place,
+            hour: parseInt(time.slice(0, 2)), minute: parseInt(time.slice(3, 5)),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
         const btn = $('bsSave');
         btn.disabled = true;
         try {
             await firebase.firestore().collection('users').doc(user.uid).set({ birthInfo }, { merge: true });
+            setStatus(true);
             setMsg(tr('birthSaved', 'Doğum bilgileriniz kaydedildi.'), 'success');
             const detail = { day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
             setTimeout(() => { closeBirthSheet(); document.dispatchEvent(new CustomEvent('birthinfo-saved', { detail })); }, 700);
@@ -150,6 +185,22 @@
         els.overlay.classList.remove('active');
         els.sheet.classList.remove('active');
     }
+    // Giriş yapan kullanıcının doğum bilgileri tamam mı? Değilse butonu pasifleştir / sayfayı aç
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof firebase === 'undefined' || !firebase.auth) return;
+        firebase.auth().onAuthStateChanged(async function (user) {
+            if (!user) return;
+            try {
+                const doc = await firebase.firestore().collection('users').doc(user.uid).get();
+                const complete = isComplete(doc.exists ? doc.data().birthInfo : null);
+                setStatus(complete);
+                if (!complete && REQUIRE) { location.replace('dashboard.html'); return; }
+                if (!complete && AUTO_OPEN) setTimeout(openBirthSheet, 400);
+            } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
+        });
+    });
+
+    window.isBirthInfoComplete = isComplete;
     window.openBirthSheet = openBirthSheet;
     window.closeBirthSheet = closeBirthSheet;
 })();
