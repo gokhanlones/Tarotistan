@@ -171,22 +171,48 @@
         if (q.length < 2) { renderPlaces([]); return; }
         searchTimer = setTimeout(() => searchPlaces(q), 300);
     }
+    // Önce Open-Meteo, sonuç gelmezse / hata olursa OpenStreetMap Nominatim (ikisi de anahtarsız)
+    async function geoOpenMeteo(q, en) {
+        const url = 'https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=' + (en ? 'en' : 'tr') +
+            '&name=' + encodeURIComponent(q);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('open-meteo ' + res.status);
+        const data = await res.json();
+        return (data.results || []).filter(r => typeof r.latitude === 'number');
+    }
+    async function geoNominatim(q, en) {
+        const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=' +
+            (en ? 'en' : 'tr') + '&q=' + encodeURIComponent(q);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('nominatim ' + res.status);
+        const data = await res.json();
+        return data.filter(r => ['city', 'town', 'village', 'administrative', 'suburb', 'municipality', 'county', 'province', 'state', 'district']
+                .includes(r.addresstype || r.type))
+            .map(r => {
+                const a = r.address || {};
+                const cc = (a.country_code || '').toUpperCase();
+                return {
+                    name: r.name || (r.display_name || '').split(',')[0],
+                    latitude: parseFloat(r.lat), longitude: parseFloat(r.lon),
+                    country: a.country, country_code: cc,
+                    admin1: a.province || a.state, admin2: a.town || a.county || a.city_district || a.city,
+                    timezone: cc === 'TR' ? 'Europe/Istanbul' : null
+                };
+            }).filter(r => !isNaN(r.latitude) && !isNaN(r.longitude));
+    }
     async function searchPlaces(q) {
         const seq = ++searchSeq;
         const en = typeof getLang === 'function' && getLang() === 'en';
-        try {
-            const url = 'https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=' + (en ? 'en' : 'tr') +
-                '&name=' + encodeURIComponent(q);
-            const res = await fetch(url);
-            const data = await res.json();
-            if (seq !== searchSeq) return;
-            const results = (data.results || []).filter(r => typeof r.latitude === 'number');
-            // Türkiye'deki yerler önce
-            results.sort((a, b) => (b.country_code === 'TR') - (a.country_code === 'TR'));
-            renderPlaces(results.slice(0, 6), results.length ? null : (en ? 'No place found' : 'Yer bulunamadı'));
-        } catch (e) {
-            if (seq === searchSeq) renderPlaces([], en ? 'Search failed, try again' : 'Arama yapılamadı, tekrar deneyin');
+        renderPlaces([], en ? 'Searching…' : 'Aranıyor…');
+        let results = [];
+        try { results = await geoOpenMeteo(q, en); } catch (e) { console.log('Yer arama (Open-Meteo):', e); }
+        if (!results.length) {
+            try { results = await geoNominatim(q, en); } catch (e) { console.log('Yer arama (Nominatim):', e); }
         }
+        if (seq !== searchSeq) return;
+        // Türkiye'deki yerler önce
+        results.sort((a, b) => (b.country_code === 'TR') - (a.country_code === 'TR'));
+        renderPlaces(results.slice(0, 6), results.length ? null : (en ? 'No place found' : 'Yer bulunamadı'));
     }
 
     async function load() {
