@@ -2,7 +2,7 @@
 // Yüksekliği içeriğe göre; şimdilik danışana tıklama özelliği yok.
 (function () {
     const CLIENTS = [
-        { name: 'Tuğba Şenol', photo: 'danışan1.jpg' }
+        { name: 'Tuğba Şenol', photo: 'danisan1.jpg' }
     ];
 
     const css = `
