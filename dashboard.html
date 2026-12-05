@@ -150,16 +150,21 @@
             padding-bottom: 6px;
             border-bottom: 1px solid #a2a9b1;
         }
-        .horoscope-icon {
-            width: 26px; height: 26px;
-            object-fit: contain;
-            flex-shrink: 0;
+        /* Yükselen, Ay, Güneş: yan yana, ortalı */
+        .big-three {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            gap: 36px;
         }
-        .horoscope-sign-name {
+        .big-three-item {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 6px; min-width: 64px;
+        }
+        .big-three-item svg { width: 34px; height: 34px; color: #000; }
+        .big-three-sign {
             font-family: Georgia, 'Linux Libertine', 'Times New Roman', Times, serif;
-            font-size: 1.75rem; font-weight: 400;
-            line-height: 1.25;
-            color: #000000;
+            font-size: 1.05rem; color: #000; line-height: 1.2;
         }
         .horoscope-title {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -469,8 +474,20 @@
     <div class="content">
         <div class="horoscope-area" id="horoscopeOption">
             <div class="horoscope-header">
-                <img src="horoscope/gemini.png" class="horoscope-icon" id="horoscopeIcon" alt="Burç">
-                <div class="horoscope-sign-name" id="horoscopeSignName">İkizler</div>
+                <div class="big-three">
+                    <div class="big-three-item" title="Yükselen">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Yükselen"><path d="M3 17h18"/><path d="M7 17a5 5 0 0 1 10 0"/><path d="M12 3v7"/><path d="M9 6l3-3 3 3"/></svg>
+                        <div class="big-three-sign" id="ascSign">…</div>
+                    </div>
+                    <div class="big-three-item" title="Ay">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Ay"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+                        <div class="big-three-sign" id="moonSign">…</div>
+                    </div>
+                    <div class="big-three-item" title="Güneş">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-label="Güneş"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+                        <div class="big-three-sign" id="sunSign">…</div>
+                    </div>
+                </div>
             </div>
             <div class="horoscope-title" id="horoscopeTitle">Günlük Burç Yorumu</div>
             <div class="horoscope-desc" id="horoscopeDesc"></div>
@@ -627,30 +644,41 @@
         }
 
         function updateHoroscopeUI(sign, text, dateStr) {
-            const iconEl     = document.getElementById('horoscopeIcon');
-            const signNameEl = document.getElementById('horoscopeSignName');
             const dateEl     = document.getElementById('horoscopeDate');
-            iconEl.src = getZodiacIconPath(sign);
-            iconEl.alt = sign;
-            signNameEl.textContent = sign;
             document.getElementById('horoscopeTitle').textContent = t('dailyHoroscopeAreaTitle');
             document.getElementById('horoscopeDesc').textContent  = text;
             dateEl.textContent = dateStr; dateEl.classList.remove('hidden');
         }
 
         function showHoroscopeLoading() {
-            document.getElementById('horoscopeSignName').textContent = '...';
             document.getElementById('horoscopeTitle').textContent    = t('dailyHoroscopeAreaTitle');
             document.getElementById('horoscopeDesc').textContent     = 'Yorum yükleniyor...';
             document.getElementById('horoscopeDate').classList.add('hidden');
         }
 
         function showHoroscopeEmpty() {
-            document.getElementById('horoscopeIcon').src            = 'horoscope/gemini.png';
-            document.getElementById('horoscopeSignName').textContent = 'Burç';
             document.getElementById('horoscopeTitle').textContent    = t('dailyHoroscopeAreaTitle');
             document.getElementById('horoscopeDesc').textContent     = t('dailyHoroscopeAreaDesc');
             document.getElementById('horoscopeDate').classList.add('hidden');
+        }
+
+        // Yükselen, Ay, Güneş: FreeAstroAPI'den çekilip users/{uid}.natalChart'a
+        // yazılan haritadan (scripts/fetch-natal.js) okunur.
+        const SIGN_TR = {
+            Ari:'Koç', Tau:'Boğa', Gem:'İkizler', Can:'Yengeç', Leo:'Aslan', Vir:'Başak',
+            Lib:'Terazi', Sco:'Akrep', Sag:'Yay', Cap:'Oğlak', Aqu:'Kova', Pis:'Balık'
+        };
+        const SIGN_ORDER = ['Ari','Tau','Gem','Can','Leo','Vir','Lib','Sco','Sag','Cap','Aqu','Pis'];
+        function renderBigThree(chart) {
+            const set = (id, text) => { document.getElementById(id).textContent = text; };
+            if (!chart) { ['ascSign','moonSign','sunSign'].forEach(id => set(id, '…')); return; }
+            const planet = id => (chart.planets || []).find(p => p.id === id);
+            const signOf = p => (p && SIGN_TR[p.sign]) || '…';
+            let asc = chart.angles && chart.angles.asc;
+            if (asc && typeof asc === 'object') asc = asc.abs_pos;
+            set('ascSign', typeof asc === 'number' ? SIGN_TR[SIGN_ORDER[Math.floor((((asc % 360) + 360) % 360) / 30)]] : '…');
+            set('moonSign', signOf(planet('moon')));
+            set('sunSign', signOf(planet('sun')));
         }
 
         // Doğum bilgileri artık alttan yükselen ortak sayfada (birth-sheet.js)
@@ -702,6 +730,7 @@
             try {
                 const userDoc   = await db.collection('users').doc(user.uid).get();
                 const birthInfo = userDoc.exists ? userDoc.data().birthInfo : null;
+                renderBigThree(userDoc.exists ? userDoc.data().natalChart : null);
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 await loadAndShowHoroscope(user.uid, birthInfo);
             } catch (e) {
