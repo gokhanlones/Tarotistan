@@ -117,18 +117,18 @@
         #profectionRows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
         .profection-year {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: 0.8rem; color: #54595d; text-align: center; margin: -12px 0 14px; white-space: pre-line; line-height: 1.4;
+            font-size: min(0.8rem, 3.3vw); color: #54595d; text-align: center; margin: -12px 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .period-card {
             display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
-            padding: 12px 2px 10px; border: 1px solid #eaecf0; border-radius: 10px; color: #54595d; min-width: 0;
+            padding: 12px 2px 10px; border: 1px solid #eaecf0; border-radius: 10px; color: #a2a9b1; min-width: 0;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.74rem; line-height: 1.25;
         }
         .period-card svg { width: 24px; height: 24px; color: #a2a9b1; margin-bottom: 4px; }
-        .period-card .pc-house { font-size: 0.88rem; font-weight: 600; color: #202122; }
+        .period-card .pc-house { font-size: 0.88rem; font-weight: 600; }
         .period-card .pc-date { font-size: 0.68rem; margin-top: 4px; white-space: pre-line; }
-        .period-card.current { background: #000; border-color: #000; color: #fff; }
-        .period-card.current svg, .period-card.current .pc-house { color: #fff; }
+        .period-card.current { color: #000; }
+        .period-card.current svg { color: #000; }
 
         /* Yorum sayfası: alt barın üstünden üst barın altına kadar yükselir */
         .reading-sheet {
@@ -475,7 +475,7 @@
             if (!p || !p.annual || !p.annual.house) { box.classList.add('hidden'); return; }
             const a = p.annual;
             document.getElementById('profectionYear').textContent = 'Bu yıl: ' + a.house + '. Ev · ' + signTr(a.sign) +
-                (PLANET_TR[a.lord] ? ' · ' + PLANET_TR[a.lord] : '') + '\n' + shortDate(a.start, true) + ' – ' + shortDate(a.end, true);
+                (PLANET_TR[a.lord] ? ' · ' + PLANET_TR[a.lord] : '') + ' · ' + shortDate(a.start, true) + ' – ' + shortDate(a.end, true);
             (p.monthly || []).forEach(m => list.appendChild(periodCard(m, 'month')));
             box.classList.remove('hidden');
         }
