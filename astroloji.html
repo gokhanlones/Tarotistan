@@ -211,6 +211,10 @@
         <div class="chart-caption">Doğum Haritası</div>
         <div class="chart-svg" id="chartSvg"></div>
         <div class="chart-status" id="chartStatus">Yükleniyor…</div>
+        <div class="reading-list hidden" id="natalReadingList">
+            <div class="chart-caption">Doğum Haritası Yorumu</div>
+            <div id="natalReadingRows"></div>
+        </div>
         <div class="reading-list hidden" id="readingList">
             <div class="chart-caption">Günlük Harita Yorumu</div>
             <div id="readingRows"></div>
@@ -359,6 +363,16 @@
             }
             return null;
         }
+        // Doğum haritası yorumunda gezegen maddeleri: tek ikon + burçtaki yeri
+        function rowHtml(sec) {
+            const icons = aspectRowHtml(sec);
+            if (icons) return icons;
+            if (sec.planet && ASTRO_ICON_PATHS[sec.planet]) {
+                return iconCol(astroSvg(ASTRO_ICON_PATHS[sec.planet], '', sec.planet),
+                    sec.house ? sec.house + '. Ev' : placeText(sec.place));
+            }
+            return null;
+        }
 
         // Eski kayıtlardaki etiket satırlarını ve yabancı karakterleri gizler
         function cleanReadingText(str) {
@@ -368,19 +382,25 @@
         }
 
         function renderDailyReading(reading) {
-            const box = document.getElementById('readingList');
-            const list = document.getElementById('readingRows');
+            renderReadingRows('readingList', 'readingRows', reading, isTodaysReading);
+        }
+        function renderNatalReading(reading) {
+            renderReadingRows('natalReadingList', 'natalReadingRows', reading, () => true);
+        }
+        function renderReadingRows(boxId, listId, reading, isCurrent) {
+            const box = document.getElementById(boxId);
+            const list = document.getElementById(listId);
             list.innerHTML = '';
             const sections = reading && Array.isArray(reading.sections)
                 ? reading.sections.filter(sec => typeof sec.body === 'string' && cleanReadingText(sec.body) && !sec.body.includes('[object Object]'))
                 : [];
-            if (!sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
+            if (!sections.length || !isCurrent(reading)) { box.classList.add('hidden'); return; }
             sections.forEach(sec => {
                 const row = document.createElement('button');
                 row.type = 'button';
                 row.className = 'reading-row';
                 row.setAttribute('aria-label', sec.title || 'Yorum');
-                const icons = aspectRowHtml(sec);
+                const icons = rowHtml(sec);
                 if (icons) row.innerHTML = icons;
                 else { row.classList.add('text'); row.textContent = sec.title || 'Yorum'; }
                 row.addEventListener('click', () => openReading(sec));
@@ -391,7 +411,7 @@
 
         const readingSheet = document.getElementById('readingSheet');
         function openReading(sec) {
-            const icons = aspectRowHtml(sec);
+            const icons = rowHtml(sec);
             const head = document.getElementById('readingSheetIcons');
             head.innerHTML = icons || '';
             head.style.display = icons ? '' : 'none';
@@ -421,6 +441,7 @@
             try {
                 const doc = await firebase.firestore().collection('users').doc(uid).get();
                 let data = doc.exists ? doc.data() : {};
+                renderNatalReading(data.natalReading);
                 renderDailyReading(data.dailyReading);
                 if (!data.natalChartSvg) {
                     status.textContent = 'Haritan hazırlanıyor…';

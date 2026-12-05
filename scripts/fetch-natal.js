@@ -273,8 +273,12 @@ function extractSections(data) {
     for (const list of Object.values(sections)) {
         if (!Array.isArray(list)) continue;
         for (const item of list) {
-            const body = item && textOf(item.body);
-            if (body) out.push({ key: item.key || '', title: textOf(item.title), body });
+            // Açı maddelerinde metin "body" yerine "content" alanında gelir
+            const body = item && textOf(item.body != null ? item.body : item.content);
+            if (body) out.push({
+                key: item.key || '', title: textOf(item.title), body,
+                p1: item.p1, p2: item.p2, type: item.type
+            });
         }
     }
     return out;
@@ -292,9 +296,9 @@ function parseLooseJson(text) {
     }
 }
 
-async function translateWithGemini(sections) {
+async function translateWithGemini(sections, what) {
     sections = sections.map(({ title, body }, i) => ({ i, title, body }));
-    const prompt = 'Aşağıdaki JSON, bir kişinin bugünkü transit astroloji yorumudur (İngilizce). ' +
+    const prompt = 'Aşağıdaki JSON, ' + (what || 'bir kişinin bugünkü transit astroloji yorumudur') + ' (İngilizce). ' +
         'Her öğenin "title" ve "body" alanlarını doğal, akıcı ve samimi bir Türkçeye çevir. ' +
         'Anlamı koru, ekleme veya çıkarma yapma. Gezegen ve açı adlarını Türkçe astroloji terimleriyle yaz ' +
         '(ör. Sun=Güneş, Moon=Ay, Trine=Üçgen, Square=Kare, Opposition=Karşıt, Conjunction=Kavuşum, Sextile=Altmışlık, ' +
@@ -395,6 +399,84 @@ async function processDailyReadings() {
     console.log(`Günlük yorum yazıldı: ${done}`);
 }
 
+// ─── Doğum haritası yorumu: kişi başı bir kez çekilir, Türkçeye çevrilir ─────
+const MAX_NATAL_READINGS_PER_RUN = 5;
+const NATAL_BATCH = 15;          // Gemini'ye tek seferde gönderilen madde sayısı
+const MAX_NATAL_READING_BYTES = 250 * 1024; // harita görseliyle aynı belgede durur
+
+// "planet.sun.sign.taurus" / "planet.moon.house.4" → { planet: 'moon' }
+function parsePlanetKey(key) {
+    const m = /^(?:planet|point|angle)\.([a-z_]+)\./.exec(key || '');
+    return m && PLANETS.includes(m[1]) ? m[1] : null;
+}
+
+async function processNatalReadings() {
+    if (!GEMINI_KEY) return;
+    const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
+    const due = ready.docs.filter(d => {
+        const u = d.data();
+        if (!isComplete(u.birthInfo)) return false;
+        if ((u.natalReadingAttempts || 0) >= MAX_ATTEMPTS) return false;
+        return !u.natalReading || u.natalReading.inputKey !== inputKey(u.birthInfo);
+    }).slice(0, MAX_NATAL_READINGS_PER_RUN);
+    if (!due.length) { console.log('Doğum haritası yorumu bekleyen kullanıcı yok.'); return; }
+
+    let done = 0;
+    for (const doc of due) {
+        const u = doc.data();
+        await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const data = await fetchNatal(u.birthInfo);
+            const d = data && data.data ? data.data : data;
+            const sections = extractSections(d);
+            if (!sections.length) throw new Error('Doğum haritası yanıtında yorum yok');
+            const planets = d.planets || (u.natalChart && u.natalChart.planets) || [];
+            const out = [];
+            for (let s = 0; s < sections.length; s += NATAL_BATCH) {
+                const part = sections.slice(s, s + NATAL_BATCH);
+                const tr = await translateWithGemini(part, 'bir kişinin doğum haritası yorumudur');
+                tr.sort((x, y) => x.i - y.i).forEach(t => {
+                    const src = part[t.i];
+                    if (!src) return;
+                    const sec = { title: t.title, body: t.body };
+                    let asp = src.p1 && src.p2 && ASPECTS.includes(String(src.type).toLowerCase())
+                        ? { a: String(src.p1).toLowerCase(), type: String(src.type).toLowerCase(), b: String(src.p2).toLowerCase() }
+                        : null;
+                    if (!asp && /^aspect\./.test(src.key)) asp = parseAspect(src.key, src.title);
+                    if (asp) {
+                        sec.aspect = asp;
+                        const deg = degreesFor(asp, planets, planets);
+                        if (deg) sec.degrees = deg;
+                    } else {
+                        const planet = parsePlanetKey(src.key);
+                        if (planet) {
+                            sec.planet = planet;
+                            const house = /\.house\.(\d+)$/.exec(src.key);
+                            if (house) sec.house = Number(house[1]);
+                            const place = placeOf(planets.find(p => p.id === planet));
+                            if (place) sec.place = place;
+                        }
+                    }
+                    out.push(sec);
+                });
+                await new Promise(r => setTimeout(r, 500));
+            }
+            while (out.length && Buffer.byteLength(JSON.stringify(out)) > MAX_NATAL_READING_BYTES) out.pop();
+            if (!out.length) throw new Error('Çeviri boş döndü');
+            await doc.ref.update({
+                natalReading: { inputKey: inputKey(u.birthInfo), sections: out, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() },
+                natalReadingAttempts: 0
+            });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            await doc.ref.update({ natalReadingAttempts: (u.natalReadingAttempts || 0) + 1 });
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Doğum haritası yorumu yazıldı: ${done}`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -456,5 +538,6 @@ async function processChartSvgs() {
     try { await processDailySky(); } catch (e) { failed = true; console.error(e); }
     try { await processChartSvgs(); } catch (e) { failed = true; console.error(e); }
     try { await processDailyReadings(); } catch (e) { failed = true; console.error(e); }
+    try { await processNatalReadings(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
