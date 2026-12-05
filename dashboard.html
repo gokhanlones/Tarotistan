@@ -594,53 +594,18 @@
             return 'horoscope/' + signEn.toLowerCase() + '.png';
         }
 
-        async function fetchHoroscopeFromGemini(signTr, signEn) {
-            await remoteConfig.fetchAndActivate();
-            const geminiApiKey = remoteConfig.getString('gemini_api_key');
-            if (!geminiApiKey) throw new Error('API Key bulunamadı');
-
-            const todayStr = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-            const focusAngles = [
-                "Bugün özellikle içsel huzur, sezgiler ve ruhsal denge üzerine odaklan.",
-                "Bugün kariyer, hedefler, sorumluluklar ve iş hayatındaki yeni fırsatlara odaklan.",
-                "Bugün ikili ilişkiler, aşk, dostluklar ve sosyal bağlar üzerine odaklan.",
-                "Bugün kişisel gelişim, enerji yönetimi, motivasyon ve atılacak cesur adımlara odaklan."
-            ];
-            const randomFocus = focusAngles[Math.floor(Math.random() * focusAngles.length)];
-
-            const prompt = `Sen deneyimli ve sezgisel bir astrologsun. Bugün tarih ${todayStr}. ${signTr} (${signEn}) burcu için tamamen özgün, ezberden uzak ve taze bir günlük burç yorumu yaz.\n\nÖnemli Odak Noktası: ${randomFocus}\n\nKurallar:\n- Türkçe yaz.\n- Yorumun başında VEYA sonunda tarih, gün adı vb. BURÇ İSMİ BELİRTME. Doğrudan yoruma başla.\n- Asla birbirini tekrar eden kalıp astrolog cümleleri kullanma; her seferinde farklı metaforlar ve taze bir bakış açısı seç.\n- Samimi, derin ama profesyonel bir ton kullan.\n- 4-5 cümle olacak şekilde kısa ve öz tut.\n- Markdown, yıldız, numara kullanma. Düz metin yaz.\n- Günün enerjisini pozitif ama gerçekçi aktar.`;
-
-            const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-                method: 'POST',
-                headers: { 'x-goog-api-key': geminiApiKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                    generationConfig: { temperature: 0.9, maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } }
-                })
-            });
-
-            const data = await response.json();
-            const part = data.candidates?.[0]?.content?.parts?.[0];
-            if (part?.text) return part.text.trim();
-            if (data.error) throw new Error('Gemini API: ' + JSON.stringify(data.error));
-            throw new Error('Beklenmeyen yanıt');
+        // Günlük burç yorumu FreeAstroAPI'den gelir: Actions işi (scripts/fetch-natal.js)
+        // her gün burç başına bir kez çekip Türkçeye çevirir ve users/{uid}.dailyHoroscope'a yazar.
+        function todayIstanbul() {
+            const parts = {};
+            new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+                .formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+            return parts.year + '-' + parts.month + '-' + parts.day;
         }
-
-        async function saveHoroscope(userId, sign, text) {
-            const todayStr = new Date().toISOString().split('T')[0];
-            const docRef = await db.collection('users').doc(userId).collection('horoscopes').add({
-                sign, text, date: todayStr,
-                createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            return docRef.id;
-        }
-
-        async function loadTodayHoroscope(userId) {
-            const todayStr = new Date().toISOString().split('T')[0];
-            const query = await db.collection('users').doc(userId).collection('horoscopes')
-                .where('date', '==', todayStr).limit(1).get();
-            if (!query.empty) return { text: query.docs[0].data().text, sign: query.docs[0].data().sign };
-            return null;
+        function showHoroscopePending() {
+            document.getElementById('horoscopeTitle').textContent = t('dailyHoroscopeAreaTitle');
+            document.getElementById('horoscopeDesc').textContent  = 'Bugünün yorumu hazırlanıyor. Birazdan tekrar bak.';
+            document.getElementById('horoscopeDate').classList.add('hidden');
         }
 
         function updateHoroscopeUI(sign, text, dateStr) {
@@ -687,35 +652,19 @@
         // Doğum bilgisi kaydedilince harita yenilenir (birth-sheet.js → astro-client.js)
         document.addEventListener('astro-updated', e => renderBigThree(e.detail && e.detail.natalChart));
 
-        document.addEventListener('birthinfo-saved', async function(e) {
-            const user = auth.currentUser;
-            if (!user) return;
+        document.addEventListener('birthinfo-saved', function(e) {
             const { day, month, year } = e.detail;
             userBirthInfo = { day, month, year };
-            try {
-                const sign = getZodiacSign(day, month);
-                showHoroscopeLoading();
-                const aiText = await fetchHoroscopeFromGemini(sign, getZodiacSignEn(sign));
-                await saveHoroscope(user.uid, sign, aiText);
-                updateHoroscopeUI(sign, aiText, new Date().toLocaleDateString('tr-TR'));
-            } catch (err) { console.error('Burç yorumu güncellenemedi:', err); }
+            showHoroscopePending(); // yeni burcun yorumu bir sonraki çalıştırmada gelir
         });
 
-        async function loadAndShowHoroscope(userId, birthInfo) {
+        function loadAndShowHoroscope(birthInfo, horoscope) {
             if (!birthInfo?.day || !birthInfo?.month) { showHoroscopeEmpty(); return; }
             const sign = getZodiacSign(birthInfo.day, birthInfo.month);
-            showHoroscopeLoading();
-            const todayHoroscope = await loadTodayHoroscope(userId);
-            if (todayHoroscope) {
-                updateHoroscopeUI(todayHoroscope.sign, todayHoroscope.text, new Date().toLocaleDateString('tr-TR'));
+            if (horoscope && horoscope.date === todayIstanbul() && horoscope.sign === sign && horoscope.text) {
+                updateHoroscopeUI(sign, horoscope.text, new Date().toLocaleDateString('tr-TR'));
             } else {
-                try {
-                    const aiText = await fetchHoroscopeFromGemini(sign, getZodiacSignEn(sign));
-                    await saveHoroscope(userId, sign, aiText);
-                    updateHoroscopeUI(sign, aiText, new Date().toLocaleDateString('tr-TR'));
-                } catch (err) {
-                    document.getElementById('horoscopeDesc').textContent = 'Yorum alınamadı. Tekrar deneyin.';
-                }
+                showHoroscopePending();
             }
         }
 
@@ -738,7 +687,7 @@
                 const docData = userDoc.exists ? userDoc.data() : {};
                 astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
-                await loadAndShowHoroscope(user.uid, birthInfo);
+                loadAndShowHoroscope(birthInfo, docData.dailyHoroscope);
             } catch (e) {
                 console.log('Horoscope load error:', e);
                 showHoroscopeEmpty();

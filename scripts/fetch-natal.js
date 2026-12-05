@@ -45,11 +45,10 @@ initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT
 const db = getFirestore();
 
 async function callApi(path, body) {
-    const res = await fetch(API_BASE + path, {
-        method: 'POST',
-        headers: { 'x-api-key': API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-    });
+    // body yoksa GET (sorgu parametreleri path içinde)
+    const res = await fetch(API_BASE + path, body === undefined
+        ? { method: 'GET', headers: { 'x-api-key': API_KEY } }
+        : { method: 'POST', headers: { 'x-api-key': API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const text = await res.text();
     if (!res.ok) {
         const err = new Error(`FreeAstroAPI ${res.status}: ${text.slice(0, 300)}`);
@@ -477,6 +476,76 @@ async function processNatalReadings() {
     console.log(`Doğum haritası yorumu yazıldı: ${done}`);
 }
 
+// ─── Günlük burç yorumu: FreeAstroAPI'den burç başına günde bir kez ──────────
+// Her burç için tek istek (en fazla 12/gün); Türkçeye çevrilip horoscopeDaily/{tarih}
+// belgesinde saklanır ve o burçtaki her kullanıcının belgesine
+// users/{uid}.dailyHoroscope = { date, sign, text } olarak kopyalanır.
+const SUN_SIGNS = [
+    ['aries', 'Koç', [3, 21], [4, 19]], ['taurus', 'Boğa', [4, 20], [5, 20]], ['gemini', 'İkizler', [5, 21], [6, 20]],
+    ['cancer', 'Yengeç', [6, 21], [7, 22]], ['leo', 'Aslan', [7, 23], [8, 22]], ['virgo', 'Başak', [8, 23], [9, 22]],
+    ['libra', 'Terazi', [9, 23], [10, 22]], ['scorpio', 'Akrep', [10, 23], [11, 21]], ['sagittarius', 'Yay', [11, 22], [12, 21]],
+    ['capricorn', 'Oğlak', [12, 22], [1, 19]], ['aquarius', 'Kova', [1, 20], [2, 18]], ['pisces', 'Balık', [2, 19], [3, 20]]
+];
+// Ana sayfadaki getZodiacSign ile aynı tarih aralıkları
+function sunSignOf(b) {
+    const m = Number(b && b.month), d = Number(b && b.day);
+    if (!m || !d) return null;
+    const s = SUN_SIGNS.find(([, , [sm, sd], [em, ed]]) => (m === sm && d >= sd) || (m === em && d <= ed));
+    return s ? s[0] : null;
+}
+
+async function processDailyHoroscopes() {
+    if (!GEMINI_KEY) return;
+    const today = todayLocal();
+    const ref = db.collection('horoscopeDaily').doc(today);
+    const snap = await ref.get();
+    const texts = (snap.exists && snap.data().signs) || {};
+    const users = await db.collection('users').get();
+    const bySign = {};
+    users.docs.forEach(d => {
+        const sign = sunSignOf(d.data().birthInfo);
+        if (sign) (bySign[sign] = bySign[sign] || []).push(d);
+    });
+    const attempts = (snap.exists && snap.data().attempts) || 0;
+    const missing = Object.keys(bySign).filter(sign => !texts[sign]);
+    if (missing.length && attempts < 2) { // günde en fazla 2 deneme
+        const fetched = [];
+        for (const sign of missing) {
+            await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+            try {
+                const data = await callApi(`/api/v2/horoscope/daily/sign?sign=${sign}&date=${today}&tz_str=${encodeURIComponent(READING_TZ)}&lang=en`);
+                const c = (data && data.data ? data.data : data).content || {};
+                const body = textOf(c.text);
+                if (body) fetched.push({ sign, title: c.theme ? textOf(c.theme) : sign, body });
+                else console.log('Burç yorumu boş geldi:', sign, JSON.stringify(data).slice(0, 200));
+            } catch (err) {
+                console.error('Burç yorumu alınamadı:', sign, err.message);
+                if (err.status === 429) break;
+            }
+        }
+        if (fetched.length) {
+            try {
+                const tr = await translateWithGemini(fetched, 'burçlar için günlük burç yorumlarıdır');
+                tr.forEach(t => { const src = fetched[t.i]; if (src && t.body) texts[src.sign] = t.body; });
+            } catch (err) { console.error('Burç yorumu çevrilemedi:', err.message); }
+        }
+        const stillMissing = missing.filter(sign => !texts[sign]);
+        await ref.set({ date: today, signs: texts, attempts: stillMissing.length ? attempts + 1 : attempts, source: 'freeastroapi+gemini' });
+    }
+    let copied = 0;
+    for (const [sign, docs] of Object.entries(bySign)) {
+        if (!texts[sign]) continue;
+        const signTr = SUN_SIGNS.find(s => s[0] === sign)[1];
+        for (const d of docs) {
+            const h = d.data().dailyHoroscope;
+            if (h && h.date === today && h.sign === signTr && h.text === texts[sign]) continue;
+            await d.ref.update({ dailyHoroscope: { date: today, sign: signTr, text: texts[sign], source: 'freeastroapi' } });
+            copied++;
+        }
+    }
+    console.log(`Günlük burç yorumu: ${Object.keys(texts).length} burç, ${copied} kullanıcıya yazıldı`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -539,5 +608,6 @@ async function processChartSvgs() {
     try { await processChartSvgs(); } catch (e) { failed = true; console.error(e); }
     try { await processDailyReadings(); } catch (e) { failed = true; console.error(e); }
     try { await processNatalReadings(); } catch (e) { failed = true; console.error(e); }
+    try { await processDailyHoroscopes(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
