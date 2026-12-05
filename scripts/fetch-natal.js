@@ -167,32 +167,60 @@ function todayLocal() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: READING_TZ }).format(new Date());
 }
 
-// "aspect.sun.trine.moon" → ikonlar için { a: 'sun', type: 'trine', b: 'moon' }
-function parseAspectKey(key) {
+// "aspect.sun.trine.moon" ya da "Transit Sun Trine Natal Moon" → ikonlar için
+// { a: 'sun', type: 'trine', b: 'moon' }. Önce anahtar, olmazsa İngilizce başlık denenir.
+const PLANETS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
+    'true_node', 'north_node', 'chiron', 'lilith'];
+const ASPECTS = ['conjunction', 'opposition', 'trine', 'square', 'sextile'];
+function parseAspect(key, title) {
     const m = /^aspect\.([a-z_]+)\.([a-z_]+)\.([a-z_]+)$/.exec(key || '');
-    return m ? { a: m[1], type: m[2], b: m[3] } : null;
+    if (m) return { a: m[1], type: m[2], b: m[3] };
+    for (const src of [key, title]) {
+        const words = String(src || '').toLowerCase().replace(/north node|true node/g, 'true_node').split(/[^a-z_]+/);
+        const planets = words.filter(w => PLANETS.includes(w));
+        const type = words.find(w => ASPECTS.includes(w));
+        if (planets.length >= 2 && type) return { a: planets[0], type, b: planets[1] };
+    }
+    return null;
 }
 
 // Transit yorumundan başlık + metin listesi çıkarır.
+// API'de "body" bazen düz metin değil nesne/dizi olarak geliyor; içindeki
+// metinler birleştirilir (yoksa ekranda "[object Object]" çıkıyordu).
+function textOf(v) {
+    if (v == null) return '';
+    if (typeof v === 'string') return v.trim();
+    if (typeof v === 'number') return String(v);
+    if (Array.isArray(v)) return v.map(textOf).filter(Boolean).join('\n\n');
+    if (typeof v === 'object') {
+        for (const k of ['text', 'content', 'body', 'summary', 'description']) {
+            if (typeof v[k] === 'string' && v[k].trim()) return v[k].trim();
+        }
+        return Object.values(v).map(textOf).filter(Boolean).join('\n\n');
+    }
+    return '';
+}
+
 function extractSections(data) {
     const sections = (data.interpretation && data.interpretation.sections) || {};
     const out = [];
     for (const list of Object.values(sections)) {
         if (!Array.isArray(list)) continue;
         for (const item of list) {
-            if (item && item.body) out.push({ key: item.key || '', title: item.title || '', body: item.body });
+            const body = item && textOf(item.body);
+            if (body) out.push({ key: item.key || '', title: textOf(item.title), body });
         }
     }
     return out;
 }
 
 async function translateWithGemini(sections) {
-    sections = sections.map(({ title, body }) => ({ title, body }));
+    sections = sections.map(({ title, body }, i) => ({ i, title, body }));
     const prompt = 'Aşağıdaki JSON, bir kişinin bugünkü transit astroloji yorumudur (İngilizce). ' +
         'Her öğenin "title" ve "body" alanlarını doğal, akıcı ve samimi bir Türkçeye çevir. ' +
         'Anlamı koru, ekleme veya çıkarma yapma. Gezegen ve açı adlarını Türkçe astroloji terimleriyle yaz ' +
         '(ör. Sun=Güneş, Moon=Ay, Trine=Üçgen, Square=Kare, Opposition=Karşıt, Conjunction=Kavuşum, Sextile=Altmışlık, ' +
-        'Transit=Transit, Natal=Doğum). Aynı sırayla, aynı yapıda bir JSON dizisi döndür: [{"title": "...", "body": "..."}].\n\n' +
+        'Transit=Transit, Natal=Doğum). Aynı sırayla, aynı yapıda bir JSON dizisi döndür ve her öğenin "i" değerini aynen koru: [{"i": 0, "title": "...", "body": "..."}].\n\n' +
         JSON.stringify(sections);
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
         method: 'POST',
@@ -207,7 +235,8 @@ async function translateWithGemini(sections) {
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     const parsed = JSON.parse(text || '[]');
     if (!Array.isArray(parsed) || !parsed.length) throw new Error('Gemini boş yanıt döndü');
-    return parsed.map(x => ({ title: String(x.title || ''), body: String(x.body || '') }));
+    return parsed.map((x, n) => ({ i: Number.isInteger(x.i) ? x.i : n, title: textOf(x.title), body: textOf(x.body) }))
+        .filter(x => x.body);
 }
 
 async function processDailyReadings() {
@@ -221,7 +250,8 @@ async function processDailyReadings() {
         const r = d.data().dailyReading;
         const a = d.data().dailyReadingAttempts;
         const failedToday = a && a.date === today && a.count >= 2; // kota için günde en fazla 2 deneme
-        return !(r && r.date === today) && !failedToday && isComplete(d.data().birthInfo);
+        const broken = r && Array.isArray(r.sections) && r.sections.some(x => String(x.body).includes('[object Object]'));
+        return (!(r && r.date === today) || broken) && !failedToday && isComplete(d.data().birthInfo);
     }).slice(0, MAX_READINGS_PER_RUN);
     if (!due.length) { console.log('Günlük yorumu bekleyen kullanıcı yok.'); return; }
 
@@ -244,9 +274,12 @@ async function processDailyReadings() {
             if (!sections.length) throw new Error('Transit yanıtında yorum yok');
             const tr = await translateWithGemini(sections);
             // Çeviri aynı sırada döner; ikon bilgisi API anahtarından eklenir.
-            if (tr.length === sections.length) {
-                tr.forEach((t, i) => { const asp = parseAspectKey(sections[i].key); if (asp) t.aspect = asp; });
-            }
+            tr.sort((x, y) => x.i - y.i).forEach(t => {
+                const src = sections[t.i];
+                const asp = src && parseAspect(src.key, src.title);
+                if (asp) t.aspect = asp;
+                delete t.i;
+            });
             // Üzerine yazılır: her gün tek belge
             await doc.ref.update({
                 dailyReading: { date: today, sections: tr, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() }
