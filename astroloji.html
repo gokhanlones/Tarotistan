@@ -76,6 +76,13 @@
         .reading-row:active { background: #f8f9fa; }
         .reading-row svg, .reading-sheet-icons svg { width: 26px; height: 26px; color: #000; }
         .reading-row svg.aspect, .reading-sheet-icons svg.aspect { width: 18px; height: 18px; color: #54595d; }
+        .icon-col { width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .icon-col svg { height: 26px; }
+        .icon-col .deg {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.72rem; color: #54595d; white-space: nowrap; line-height: 1;
+        }
+        .reading-row:has(.icon-col), .reading-sheet-icons:has(.icon-col) { gap: 28px; }
         .reading-row.text {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.9rem; color: #202122;
@@ -322,12 +329,32 @@
             return !!t && Date.now() - t < 24 * 60 * 60 * 1000;
         }
 
+        // Derece yazıları: gezegen → burçtaki yeri (13° Yay), açı → orb (2,3°)
+        const SIGN_TR = {
+            Ari:'Koç', Tau:'Boğa', Gem:'İkizler', Can:'Yengeç', Leo:'Aslan', Vir:'Başak',
+            Lib:'Terazi', Sco:'Akrep', Sag:'Yay', Cap:'Oğlak', Aqu:'Kova', Pis:'Balık'
+        };
+        function placeText(p) {
+            return p && typeof p.pos === 'number' && SIGN_TR[p.sign] ? Math.floor(p.pos) + '° ' + SIGN_TR[p.sign] : '';
+        }
+        function orbText(orb) {
+            return typeof orb === 'number' ? orb.toFixed(1).replace('.', ',') + '°' : '';
+        }
+        function iconCol(svg, label) {
+            return '<span class="icon-col">' + svg + '<span class="deg">' + (label || '&nbsp;') + '</span></span>';
+        }
         function aspectRowHtml(sec) {
             const asp = sec.aspect;
             if (asp && ASTRO_ICON_PATHS[asp.a] && ASTRO_ICON_PATHS[asp.b] && ASPECT_ICON_PATHS[asp.type]) {
-                return astroSvg(ASTRO_ICON_PATHS[asp.a], '', asp.a) +
-                    astroSvg(ASPECT_ICON_PATHS[asp.type], 'aspect', asp.type) +
-                    astroSvg(ASTRO_ICON_PATHS[asp.b], '', asp.b);
+                const d = sec.degrees || {};
+                if (!d.a && !d.b && d.orb == null) {
+                    return astroSvg(ASTRO_ICON_PATHS[asp.a], '', asp.a) +
+                        astroSvg(ASPECT_ICON_PATHS[asp.type], 'aspect', asp.type) +
+                        astroSvg(ASTRO_ICON_PATHS[asp.b], '', asp.b);
+                }
+                return iconCol(astroSvg(ASTRO_ICON_PATHS[asp.a], '', asp.a), placeText(d.a)) +
+                    iconCol(astroSvg(ASPECT_ICON_PATHS[asp.type], 'aspect', asp.type), orbText(d.orb)) +
+                    iconCol(astroSvg(ASTRO_ICON_PATHS[asp.b], '', asp.b), placeText(d.b));
             }
             return null;
         }

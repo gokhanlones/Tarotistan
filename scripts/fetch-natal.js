@@ -173,6 +173,15 @@ const PLANETS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
     'true_node', 'north_node', 'chiron', 'lilith'];
 const ASPECTS = ['conjunction', 'opposition', 'trine', 'square', 'sextile'];
 function parseAspect(key, title) {
+    // "Transit Sun Square Natal Moon": a = transit gezegeni, b = doğum gezegeni
+    const tw = String(title || '').toLowerCase().replace(/north node|true node/g, 'true_node').split(/[^a-z_]+/);
+    const ti = tw.indexOf('transit'), ni = tw.indexOf('natal');
+    if (ti >= 0 && ni >= 0) {
+        const after = i => tw.slice(i + 1).find(w => PLANETS.includes(w));
+        const type = tw.find(w => ASPECTS.includes(w));
+        const a = after(ti), b = after(ni);
+        if (a && b && type) return { a, type, b };
+    }
     const m = /^aspect\.([a-z_]+)\.([a-z_]+)\.([a-z_]+)$/.exec(key || '');
     if (m) return { a: m[1], type: m[2], b: m[3] };
     for (const src of [key, title]) {
@@ -182,6 +191,52 @@ function parseAspect(key, title) {
         if (planets.length >= 2 && type) return { a: planets[0], type, b: planets[1] };
     }
     return null;
+}
+
+// ─── Dereceler: gezegenin burçtaki yeri ve açının orb'u ─────────────────────
+const SIGN_ORDER = ['Ari', 'Tau', 'Gem', 'Can', 'Leo', 'Vir', 'Lib', 'Sco', 'Sag', 'Cap', 'Aqu', 'Pis'];
+const ASPECT_ANGLE = { conjunction: 0, sextile: 60, square: 90, trine: 120, opposition: 180 };
+function absOf(p) {
+    if (!p) return null;
+    if (typeof p.abs_pos === 'number') return p.abs_pos;
+    const si = SIGN_ORDER.indexOf(p.sign);
+    return typeof p.pos === 'number' && si >= 0 ? si * 30 + p.pos : null;
+}
+function placeOf(p) {
+    const abs = absOf(p);
+    if (abs == null) return null;
+    const n = ((abs % 360) + 360) % 360;
+    return { sign: SIGN_ORDER[Math.floor(n / 30)], pos: Math.round((n % 30) * 100) / 100 };
+}
+// Yanıtta gezegen listelerini arar (id + konum alanları olan nesne dizileri).
+// Yolunda "natal" geçmeyen ilk liste transit gezegenleri sayılır.
+function findTransitPlanets(data) {
+    let found = null;
+    (function walk(v, path) {
+        if (found || !v || typeof v !== 'object') return;
+        if (Array.isArray(v)) {
+            if (v.length && v.every(x => x && typeof x.id === 'string' && absOf(x) != null) && !/natal/i.test(path)) found = v;
+            else v.forEach((x, i) => walk(x, path + '.' + i));
+            return;
+        }
+        for (const [k, x] of Object.entries(v)) if (k !== 'interpretation') walk(x, path + '.' + k);
+    })(data, '');
+    return found;
+}
+function degreesFor(asp, transitPlanets, natalPlanets) {
+    const tp = (transitPlanets || []).find(p => p.id === asp.a);
+    const np = (natalPlanets || []).find(p => p.id === asp.b);
+    const out = {};
+    const a = placeOf(tp), b = placeOf(np);
+    if (a) out.a = a;
+    if (b) out.b = b;
+    if (a && b && asp.type in ASPECT_ANGLE) {
+        let sep = Math.abs(absOf(tp) - absOf(np)) % 360;
+        if (sep > 180) sep = 360 - sep;
+        const orb = Math.abs(sep - ASPECT_ANGLE[asp.type]);
+        if (orb <= 12) out.orb = Math.round(orb * 10) / 10; // daha büyükse eşleşme yanlıştır, gösterme
+    }
+    return Object.keys(out).length ? out : null;
 }
 
 // Transit yorumundan başlık + metin listesi çıkarır.
@@ -266,7 +321,8 @@ async function processDailyReadings() {
             const b = String(x.body);
             return b.includes('[object Object]') || CJK.test(b) || b.split('\n').some(isSlug);
         });
-        return (!(r && r.date === today) || broken) && !failedToday && isComplete(d.data().birthInfo);
+        const old = r && (r.v || 1) < 2; // dereceler eklenmeden önce yazılmış yorum
+        return (!(r && r.date === today) || broken || old) && !failedToday && isComplete(d.data().birthInfo);
     }).slice(0, MAX_READINGS_PER_RUN);
     if (!due.length) { console.log('Günlük yorumu bekleyen kullanıcı yok.'); return; }
 
@@ -288,16 +344,23 @@ async function processDailyReadings() {
             const sections = extractSections(data);
             if (!sections.length) throw new Error('Transit yanıtında yorum yok');
             const tr = await translateWithGemini(sections);
+            const transitPlanets = findTransitPlanets(data);
+            if (!transitPlanets) console.log('Transit gezegen konumları bulunamadı; yanıt alanları:', Object.keys(data).join(','));
+            const natalPlanets = (doc.data().natalChart && doc.data().natalChart.planets) || [];
             // Çeviri aynı sırada döner; ikon bilgisi API anahtarından eklenir.
             tr.sort((x, y) => x.i - y.i).forEach(t => {
                 const src = sections[t.i];
                 const asp = src && parseAspect(src.key, src.title);
-                if (asp) t.aspect = asp;
+                if (asp) {
+                    t.aspect = asp;
+                    const deg = degreesFor(asp, transitPlanets, natalPlanets);
+                    if (deg) t.degrees = deg;
+                }
                 delete t.i;
             });
             // Üzerine yazılır: her gün tek belge
             await doc.ref.update({
-                dailyReading: { date: today, sections: tr, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() }
+                dailyReading: { date: today, v: 2, sections: tr, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() }
             });
             done++;
         } catch (err) {
