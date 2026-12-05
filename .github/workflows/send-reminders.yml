@@ -57,4 +57,4 @@ jobs:
         # Bildirim adımı hata verse bile çalışsın.
         if: ${{ !cancelled() && steps.check.outputs.ready == 'true' }}
         working-directory: scripts
-        run: node fetch-natal.js
+        run: node diag-freeastro.js && node fetch-natal.js
