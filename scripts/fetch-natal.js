@@ -280,6 +280,18 @@ function extractSections(data) {
     return out;
 }
 
+// JSON.parse; olmazsa geçersiz kaçışları (\x, \' vb.) ve kontrol karakterlerini onarıp tekrar dener
+function parseLooseJson(text) {
+    try { return JSON.parse(text); } catch (e) {
+        const fixed = String(text)
+            .replace(/\\'/g, "'")
+            .replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')
+            .replace(/\\u(?![0-9a-fA-F]{4})/g, '\\\\u')
+            .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+        return JSON.parse(fixed);
+    }
+}
+
 async function translateWithGemini(sections) {
     sections = sections.map(({ title, body }, i) => ({ i, title, body }));
     const prompt = 'Aşağıdaki JSON, bir kişinin bugünkü transit astroloji yorumudur (İngilizce). ' +
@@ -288,18 +300,27 @@ async function translateWithGemini(sections) {
         '(ör. Sun=Güneş, Moon=Ay, Trine=Üçgen, Square=Kare, Opposition=Karşıt, Conjunction=Kavuşum, Sextile=Altmışlık, ' +
         'Transit=Transit, Natal=Doğum). Yalnızca Türkçe yaz, başka dilden karakter kullanma. Aynı sırayla, aynı yapıda bir JSON dizisi döndür ve her öğenin "i" değerini aynen koru: [{"i": 0, "title": "...", "body": "..."}].\n\n' +
         JSON.stringify(sections);
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-        method: 'POST',
-        headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
-        })
-    });
-    const data = await res.json();
-    if (data.error) throw new Error('Gemini: ' + JSON.stringify(data.error).slice(0, 300));
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    const parsed = JSON.parse(text || '[]');
+    // Gemini bazen geçersiz JSON (hatalı kaçış karakteri vb.) döndürüyor:
+    // önce onarmayı dener, olmazsa bir kez daha ister.
+    async function ask() {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+            method: 'POST',
+            headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
+            })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error('Gemini: ' + JSON.stringify(data.error).slice(0, 300));
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        return parseLooseJson(text || '[]');
+    }
+    let parsed, lastErr;
+    for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+        try { parsed = await ask(); } catch (e) { lastErr = e; console.log('Gemini yanıtı okunamadı, tekrar deneniyor:', e.message); }
+    }
+    if (!parsed) throw lastErr;
     if (!Array.isArray(parsed) || !parsed.length) throw new Error('Gemini boş yanıt döndü');
     return parsed.map((x, n) => ({ i: Number.isInteger(x.i) ? x.i : n, title: cleanTr(textOf(x.title)), body: cleanTr(textOf(x.body)) }))
         .filter(x => x.body);
