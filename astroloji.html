@@ -113,19 +113,21 @@
         }
 
         /* Yıllık dönem (profeksiyon): içinde bulunulan satır belirgin */
-        .period-row {
-            display: flex; align-items: center; gap: 16px; padding: 12px 8px;
-            border-bottom: 1px solid #eaecf0; color: #54595d;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.85rem;
+        /* Yıllık dönem kartları: sığarsa 3, sığmazsa 2 yan yana */
+        #profectionRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+        .period-card {
+            display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+            padding: 14px 6px 12px; border: 1px solid #eaecf0; border-radius: 10px; color: #54595d;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.8rem; line-height: 1.25;
         }
-        .period-row svg { width: 22px; height: 22px; color: #a2a9b1; flex: none; }
-        .period-row .period-main { flex: 1; }
-        .period-row .period-date { white-space: nowrap; font-size: 0.78rem; }
-        .period-row.year { color: #202122; font-size: 0.95rem; padding: 14px 8px; }
-        .period-row.year svg { color: #000; width: 26px; height: 26px; }
-        .period-row.current { background: #000; color: #fff; border-radius: 10px; border-bottom-color: transparent; font-weight: 600; }
-        .period-row.current svg { color: #fff; }
-        .period-row .now { font-size: 0.7rem; font-weight: 600; margin-left: 6px; }
+        .period-card svg { width: 24px; height: 24px; color: #a2a9b1; margin-bottom: 4px; }
+        .period-card .pc-house { font-size: 0.95rem; font-weight: 600; color: #202122; }
+        .period-card .pc-date { font-size: 0.72rem; margin-top: 4px; white-space: pre-line; }
+        .period-card.year { border-color: #000; color: #202122; }
+        .period-card.year svg { color: #000; }
+        .period-card.current { background: #000; border-color: #000; color: #fff; }
+        .period-card.current svg, .period-card.current .pc-house { color: #fff; }
+        .period-card .pc-now { font-size: 0.68rem; font-weight: 600; margin-top: 2px; }
 
         /* Yorum sayfası: alt barın üstünden üst barın altına kadar yükselir */
         .reading-sheet {
@@ -449,31 +451,33 @@
             const d = new Date(iso);
             return isNaN(d) ? '' : d.toLocaleDateString('tr-TR', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
         }
-        function periodRow(x, cls, label) {
-            const row = document.createElement('div');
-            row.className = 'period-row ' + cls;
+        // Yıllık dönem kartı: ikon, ev, burç, yönetici ve tarih alt alta
+        function periodCard(x, cls) {
+            const card = document.createElement('div');
+            card.className = 'period-card ' + cls;
             const now = Date.now();
             const current = x.start && x.end && new Date(x.start).getTime() <= now && now < new Date(x.end).getTime();
-            if (current && cls !== 'year') row.classList.add('current');
+            if (current && cls !== 'year') card.classList.add('current');
             const icon = ASTRO_ICON_PATHS[x.lord] ? astroSvg(ASTRO_ICON_PATHS[x.lord], '', x.lord) : '';
-            const main = (label ? label + ' · ' : '') + x.house + '. Ev · ' + signTr(x.sign) +
-                (PLANET_TR[x.lord] ? ' · ' + PLANET_TR[x.lord] : '');
-            row.innerHTML = icon + '<span class="period-main"></span><span class="period-date"></span>';
-            row.querySelector('.period-main').textContent = main;
+            card.innerHTML = icon + '<span class="pc-house"></span><span class="pc-sign"></span><span class="pc-lord"></span><span class="pc-date"></span>';
+            card.querySelector('.pc-house').textContent = x.house + '. Ev';
+            card.querySelector('.pc-sign').textContent = signTr(x.sign);
+            card.querySelector('.pc-lord').textContent = PLANET_TR[x.lord] || '';
+            const withYear = cls === 'year';
+            card.querySelector('.pc-date').textContent = shortDate(x.start, withYear) + ' –' + (withYear ? '\n' : ' ') + shortDate(x.end, withYear);
             if (current && cls !== 'year') {
-                const tag = document.createElement('span'); tag.className = 'now'; tag.textContent = '• Şu an';
-                row.querySelector('.period-main').appendChild(tag);
+                const tag = document.createElement('span'); tag.className = 'pc-now'; tag.textContent = 'Şu an';
+                card.appendChild(tag);
             }
-            row.querySelector('.period-date').textContent = shortDate(x.start, cls === 'year') + ' – ' + shortDate(x.end, cls === 'year');
-            return row;
+            return card;
         }
         function renderProfection(p) {
             const box = document.getElementById('profectionList');
             const list = document.getElementById('profectionRows');
             list.innerHTML = '';
             if (!p || !p.annual || !p.annual.house) { box.classList.add('hidden'); return; }
-            list.appendChild(periodRow(p.annual, 'year', typeof p.age === 'number' ? p.age + ' yaş' : ''));
-            (p.monthly || []).forEach(m => list.appendChild(periodRow(m, 'month')));
+            list.appendChild(periodCard(p.annual, 'year'));
+            (p.monthly || []).forEach(m => list.appendChild(periodCard(m, 'month')));
             box.classList.remove('hidden');
         }
 
