@@ -427,8 +427,8 @@
                 }
 
                 // 6. Yönlendir
-                log('6. Yönlendirme: dashboard.html#tarot');
-                window.location.href = 'dashboard.html#tarot';
+                log('6. Yönlendirme: result.html?id=' + docRef.id);
+                window.location.href = 'result.html?id=' + docRef.id;
 
             } catch (err) {
                 log('=== HATA ===');
@@ -449,7 +449,7 @@
                         status: 'error', error: err.message
                     });
                     log('Fallback kayıt başarılı: ' + docRef.id);
-                    setTimeout(() => { window.location.href = 'dashboard.html#tarot'; }, 3000);
+                    setTimeout(() => { window.location.href = 'result.html?id=' + docRef.id; }, 3000);
                 } else {
                     log('Kullanıcı yok, dashboarda yönlendiriliyor');
                     setTimeout(() => { window.location.href = 'dashboard.html'; }, 3000);
