@@ -548,6 +548,69 @@ async function processDailyHoroscopes() {
     console.log(`Günlük burç yorumu: ${Object.keys(texts).length} burç, ${copied} kullanıcıya yazıldı`);
 }
 
+// ─── Yıllık profeksiyon: kullanıcının içinde bulunduğu yıl ve 12 aylık dönemi ──
+// Doğum gününden doğum gününe geçerli; dönem bitince yenisi çekilir (kişi başı yılda 1 istek).
+const MAX_PROFECTIONS_PER_RUN = 10;
+function profectionYear(b) {
+    const today = todayLocal(); // YYYY-MM-DD
+    const y = Number(today.slice(0, 4));
+    const md = today.slice(5);
+    const bd = String(b.month).padStart(2, '0') + '-' + String(b.day).padStart(2, '0');
+    return md >= bd ? y : y - 1;
+}
+function slimPeriod(x) {
+    return {
+        house: x.activated_house, sign: x.activated_sign_id || x.activated_sign_name || '',
+        lord: String(x.time_lord_id || x.time_lord_name || '').toLowerCase(),
+        start: x.period && x.period.start, end: x.period && x.period.end
+    };
+}
+async function processProfections() {
+    const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
+    const due = ready.docs.filter(d => {
+        const u = d.data();
+        if (!isComplete(u.birthInfo)) return false;
+        const key = inputKey(u.birthInfo) + '|' + profectionYear(u.birthInfo);
+        const a = u.profectionAttempts;
+        if (a && a.key === key && a.count >= MAX_ATTEMPTS) return false;
+        return !u.profection || u.profection.key !== key;
+    }).slice(0, MAX_PROFECTIONS_PER_RUN);
+    if (!due.length) { console.log('Profeksiyonu bekleyen kullanıcı yok.'); return; }
+
+    let done = 0;
+    for (const doc of due) {
+        const b = doc.data().birthInfo;
+        const year = profectionYear(b);
+        const key = inputKey(b) + '|' + year;
+        await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const data = await callApi('/api/v1/western/profections/annual?include=monthly_profections', {
+                year: b.year, month: b.month, day: b.day, hour: b.hour, minute: b.minute, time_known: true,
+                city: b.place || b.city, lat: b.latitude, lng: b.longitude, tz_str: b.timezone || 'AUTO',
+                annual_profection: { year, settings: { zodiac_type: 'Tropical' } }
+            });
+            const p = (data && data.data ? data.data : data).profection || {};
+            if (!p.annual) throw new Error('Profeksiyon yanıtı boş: ' + JSON.stringify(data).slice(0, 200));
+            await doc.ref.update({
+                profection: {
+                    key, year, age: p.annual.age,
+                    annual: slimPeriod(p.annual),
+                    monthly: (p.monthly_profections || []).map(slimPeriod),
+                    source: 'freeastroapi', updatedAt: FieldValue.serverTimestamp()
+                },
+                profectionAttempts: FieldValue.delete()
+            });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            const a = doc.data().profectionAttempts;
+            await doc.ref.update({ profectionAttempts: { key, count: (a && a.key === key ? a.count : 0) + 1 } });
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Profeksiyon yazıldı: ${done}`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -611,5 +674,6 @@ async function processChartSvgs() {
     try { await processDailyReadings(); } catch (e) { failed = true; console.error(e); }
     try { await processNatalReadings(); } catch (e) { failed = true; console.error(e); }
     try { await processDailyHoroscopes(); } catch (e) { failed = true; console.error(e); }
+    try { await processProfections(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();

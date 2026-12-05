@@ -89,6 +89,21 @@
             font-size: 0.9rem; color: #202122;
         }
 
+        /* Yıllık dönem (profeksiyon): içinde bulunulan satır belirgin */
+        .period-row {
+            display: flex; align-items: center; gap: 16px; padding: 12px 8px;
+            border-bottom: 1px solid #eaecf0; color: #54595d;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.85rem;
+        }
+        .period-row svg { width: 22px; height: 22px; color: #a2a9b1; flex: none; }
+        .period-row .period-main { flex: 1; }
+        .period-row .period-date { white-space: nowrap; font-size: 0.78rem; }
+        .period-row.year { color: #202122; font-size: 0.95rem; padding: 14px 8px; }
+        .period-row.year svg { color: #000; width: 26px; height: 26px; }
+        .period-row.current { background: #000; color: #fff; border-radius: 10px; border-bottom-color: transparent; font-weight: 600; }
+        .period-row.current svg { color: #fff; }
+        .period-row .now { font-size: 0.7rem; font-weight: 600; margin-left: 6px; }
+
         /* Yorum sayfası: alt barın üstünden üst barın altına kadar yükselir */
         .reading-sheet {
             position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
@@ -211,6 +226,10 @@
         <div class="chart-caption">Doğum Haritası</div>
         <div class="chart-svg" id="chartSvg"></div>
         <div class="chart-status" id="chartStatus">Yükleniyor…</div>
+        <div class="reading-list hidden" id="profectionList">
+            <div class="chart-caption">Yıllık Dönem</div>
+            <div id="profectionRows"></div>
+        </div>
         <div class="reading-list hidden" id="natalReadingList">
             <div class="chart-caption">Doğum Haritası Yorumu</div>
             <div id="natalReadingRows"></div>
@@ -374,6 +393,48 @@
             return null;
         }
 
+        // Yıllık profeksiyon: yıl satırı + 12 aylık dönem; bugünün dönemi vurgulanır
+        const SIGN_ID_TR = {
+            aries:'Koç', taurus:'Boğa', gemini:'İkizler', cancer:'Yengeç', leo:'Aslan', virgo:'Başak',
+            libra:'Terazi', scorpio:'Akrep', sagittarius:'Yay', capricorn:'Oğlak', aquarius:'Kova', pisces:'Balık'
+        };
+        const PLANET_TR = {
+            sun:'Güneş', moon:'Ay', mercury:'Merkür', venus:'Venüs', mars:'Mars', jupiter:'Jüpiter',
+            saturn:'Satürn', uranus:'Uranüs', neptune:'Neptün', pluto:'Plüton'
+        };
+        function signTr(s) { s = String(s || ''); return SIGN_ID_TR[s.toLowerCase()] || SIGN_TR[s.slice(0, 1).toUpperCase() + s.slice(1, 3).toLowerCase()] || s; }
+        function shortDate(iso, withYear) {
+            const d = new Date(iso);
+            return isNaN(d) ? '' : d.toLocaleDateString('tr-TR', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+        }
+        function periodRow(x, cls, label) {
+            const row = document.createElement('div');
+            row.className = 'period-row ' + cls;
+            const now = Date.now();
+            const current = x.start && x.end && new Date(x.start).getTime() <= now && now < new Date(x.end).getTime();
+            if (current && cls !== 'year') row.classList.add('current');
+            const icon = ASTRO_ICON_PATHS[x.lord] ? astroSvg(ASTRO_ICON_PATHS[x.lord], '', x.lord) : '';
+            const main = (label ? label + ' · ' : '') + x.house + '. Ev · ' + signTr(x.sign) +
+                (PLANET_TR[x.lord] ? ' · ' + PLANET_TR[x.lord] : '');
+            row.innerHTML = icon + '<span class="period-main"></span><span class="period-date"></span>';
+            row.querySelector('.period-main').textContent = main;
+            if (current && cls !== 'year') {
+                const tag = document.createElement('span'); tag.className = 'now'; tag.textContent = '• Şu an';
+                row.querySelector('.period-main').appendChild(tag);
+            }
+            row.querySelector('.period-date').textContent = shortDate(x.start, cls === 'year') + ' – ' + shortDate(x.end, cls === 'year');
+            return row;
+        }
+        function renderProfection(p) {
+            const box = document.getElementById('profectionList');
+            const list = document.getElementById('profectionRows');
+            list.innerHTML = '';
+            if (!p || !p.annual || !p.annual.house) { box.classList.add('hidden'); return; }
+            list.appendChild(periodRow(p.annual, 'year', typeof p.age === 'number' ? p.age + ' yaş' : ''));
+            (p.monthly || []).forEach(m => list.appendChild(periodRow(m, 'month')));
+            box.classList.remove('hidden');
+        }
+
         // Eski kayıtlardaki etiket satırlarını ve yabancı karakterleri gizler
         function cleanReadingText(str) {
             return String(str || '').replace(/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g, '')
@@ -441,6 +502,7 @@
             try {
                 const doc = await firebase.firestore().collection('users').doc(uid).get();
                 let data = doc.exists ? doc.data() : {};
+                renderProfection(data.profection);
                 renderNatalReading(data.natalReading);
                 renderDailyReading(data.dailyReading);
                 if (!data.natalChartSvg) {
