@@ -187,18 +187,29 @@ function parseAspect(key, title) {
 // Transit yorumundan başlık + metin listesi çıkarır.
 // API'de "body" bazen düz metin değil nesne/dizi olarak geliyor; içindeki
 // metinler birleştirilir (yoksa ekranda "[object Object]" çıkıyordu).
+// Etiket gibi duran (boşluksuz, tireli) kısa metinler: "emotional-volatility" vb.
+const SKIP_KEYS = ['tags', 'tag', 'keywords', 'themes', 'id', 'key', 'category', 'tone', 'created_at', 'updated_at'];
+function isSlug(str) { return /^[\p{L}\d]+([-_][\p{L}\d]+)+$/u.test(String(str).trim()); }
 function textOf(v) {
     if (v == null) return '';
-    if (typeof v === 'string') return v.trim();
-    if (typeof v === 'number') return String(v);
+    if (typeof v === 'string') return isSlug(v) ? '' : v.trim();
+    if (typeof v === 'number') return '';
     if (Array.isArray(v)) return v.map(textOf).filter(Boolean).join('\n\n');
     if (typeof v === 'object') {
         for (const k of ['text', 'content', 'body', 'summary', 'description']) {
             if (typeof v[k] === 'string' && v[k].trim()) return v[k].trim();
         }
-        return Object.values(v).map(textOf).filter(Boolean).join('\n\n');
+        return Object.entries(v).filter(([k]) => !SKIP_KEYS.includes(k))
+            .map(([, x]) => textOf(x)).filter(Boolean).join('\n\n');
     }
     return '';
+}
+
+// Gemini nadiren metnin içine Çince/Japonca karakter karıştırıyor; bunlar atılır.
+const CJK = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
+function cleanTr(str) {
+    return String(str || '').replace(new RegExp(CJK.source, 'g'), '').split('\n')
+        .filter(line => !isSlug(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function extractSections(data) {
@@ -220,7 +231,7 @@ async function translateWithGemini(sections) {
         'Her öğenin "title" ve "body" alanlarını doğal, akıcı ve samimi bir Türkçeye çevir. ' +
         'Anlamı koru, ekleme veya çıkarma yapma. Gezegen ve açı adlarını Türkçe astroloji terimleriyle yaz ' +
         '(ör. Sun=Güneş, Moon=Ay, Trine=Üçgen, Square=Kare, Opposition=Karşıt, Conjunction=Kavuşum, Sextile=Altmışlık, ' +
-        'Transit=Transit, Natal=Doğum). Aynı sırayla, aynı yapıda bir JSON dizisi döndür ve her öğenin "i" değerini aynen koru: [{"i": 0, "title": "...", "body": "..."}].\n\n' +
+        'Transit=Transit, Natal=Doğum). Yalnızca Türkçe yaz, başka dilden karakter kullanma. Aynı sırayla, aynı yapıda bir JSON dizisi döndür ve her öğenin "i" değerini aynen koru: [{"i": 0, "title": "...", "body": "..."}].\n\n' +
         JSON.stringify(sections);
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
         method: 'POST',
@@ -235,7 +246,7 @@ async function translateWithGemini(sections) {
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     const parsed = JSON.parse(text || '[]');
     if (!Array.isArray(parsed) || !parsed.length) throw new Error('Gemini boş yanıt döndü');
-    return parsed.map((x, n) => ({ i: Number.isInteger(x.i) ? x.i : n, title: textOf(x.title), body: textOf(x.body) }))
+    return parsed.map((x, n) => ({ i: Number.isInteger(x.i) ? x.i : n, title: cleanTr(textOf(x.title)), body: cleanTr(textOf(x.body)) }))
         .filter(x => x.body);
 }
 
@@ -250,7 +261,11 @@ async function processDailyReadings() {
         const r = d.data().dailyReading;
         const a = d.data().dailyReadingAttempts;
         const failedToday = a && a.date === today && a.count >= 2; // kota için günde en fazla 2 deneme
-        const broken = r && Array.isArray(r.sections) && r.sections.some(x => String(x.body).includes('[object Object]'));
+        // Bozuk yorum (nesne metni, etiket satırı, yabancı karakter) aynı gün yeniden üretilir
+        const broken = r && Array.isArray(r.sections) && r.sections.some(x => {
+            const b = String(x.body);
+            return b.includes('[object Object]') || CJK.test(b) || b.split('\n').some(isSlug);
+        });
         return (!(r && r.date === today) || broken) && !failedToday && isComplete(d.data().birthInfo);
     }).slice(0, MAX_READINGS_PER_RUN);
     if (!due.length) { console.log('Günlük yorumu bekleyen kullanıcı yok.'); return; }
