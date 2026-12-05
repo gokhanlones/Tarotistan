@@ -53,7 +53,7 @@
         /* Doğum haritası (FreeAstroAPI SVG, scripts/fetch-natal.js kaydeder) */
         .chart-page {
             position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
-            overflow-y: auto; padding: 8px 16px 24px;
+            overflow-y: auto; padding: 0 16px 24px;
         }
         .chart-caption {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -246,8 +246,7 @@
     </div>
 
     <div class="chart-page">
-        <div class="chart-caption">Doğum Haritası</div>
-        <div class="chart-svg" id="chartSvg"></div>
+        <div class="chart-svg" id="chartSvg" aria-label="Doğum Haritası"></div>
         <div class="chart-status" id="chartStatus">Yükleniyor…</div>
         <!-- Harita altındaki üç grup: butona basılan grup butonların altında açılır -->
         <div class="group-tabs" id="groupTabs" role="tablist">
@@ -558,8 +557,26 @@
         document.getElementById('readingSheetClose').addEventListener('click', closeReading);
 
         // SVG <img> olarak gösterilir: içindeki script ve stiller sayfayı etkilemez
+        // FreeAstroAPI haritanın köşelerine küçük İngilizce bilgi yazıları (tarih, saat,
+        // yer, ev sistemi) koyuyor; telefonda okunmadığı için gösterirken silinir.
+        // Çarkın içindeki yazılar (burç/gezegen işaretleri, dereceler) kısa olduğu için kalır.
+        function stripChartInfoText(text) {
+            try {
+                const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+                if (doc.querySelector('parsererror')) return text;
+                const INFO = /natal|chart|date|time|location|latitude|longitude|lat|lng|house|zodiac|tropical|sidereal|placidus|koch|equal|whole|utc|gmt|lunar|phase|elements?|qualit|fire|earth|air|water|cardinal|fixed|mutable/i;
+                doc.querySelectorAll('text').forEach(el => {
+                    const node = (el.getAttribute('kr:node') || '');
+                    const s = (el.textContent || '').trim();
+                    if (/^(Chart_Title|Top_Left|Bottom_Left|Elements|Qualities|Fire|Earth|Air|Water|Cardinal|Fixed|Mutable)/.test(node) ||
+                        s.length >= 10 || s.includes(':') || (/[a-z]{3,}/i.test(s) && INFO.test(s))) el.remove();
+                });
+                return new XMLSerializer().serializeToString(doc);
+            } catch (e) { return text; }
+        }
         function svgImage(text) {
             if (!text || !text.includes('<svg')) return null;
+            text = stripChartInfoText(text);
             const img = new Image();
             img.alt = 'Doğum haritası';
             img.src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
