@@ -84,6 +84,10 @@
             font-size: 0.72rem; color: #54595d; white-space: nowrap; line-height: 1;
         }
         .reading-row:has(.icon-col), .reading-sheet-icons:has(.icon-col) { gap: 28px; }
+        .icon-col .house-num {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 1.15rem; line-height: 26px; height: 26px; color: #000;
+        }
         .reading-row.text {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.9rem; color: #202122;
@@ -387,6 +391,13 @@
             const icons = aspectRowHtml(sec);
             if (icons) return icons;
             if (sec.planet && ASTRO_ICON_PATHS[sec.planet]) {
+                if (sec.merged) {
+                    // Açı satırlarıyla aynı üç sütun: gezegen | boş | ev
+                    return iconCol(astroSvg(ASTRO_ICON_PATHS[sec.planet], '', sec.planet), placeText(sec.place)) +
+                        '<span class="icon-col"></span>' +
+                        '<span class="icon-col"><span class="house-num">' + (sec.house || '') + '</span>' +
+                        '<span class="deg">' + (sec.house ? 'Ev' : '&nbsp;') + '</span></span>';
+                }
                 return iconCol(astroSvg(ASTRO_ICON_PATHS[sec.planet], '', sec.planet),
                     sec.house ? sec.house + '. Ev' : placeText(sec.place));
             }
@@ -445,8 +456,34 @@
         function renderDailyReading(reading) {
             renderReadingRows('readingList', 'readingRows', reading, isTodaysReading);
         }
+        // Doğum haritası yorumu: aynı gezegenin burç ve ev maddeleri tek satırda birleşir
+        // (gezegen ikonu + burçtaki yeri | ev numarası), gezegen satırları önce, açılar sonra gelir.
+        function mergeNatalSections(sections) {
+            const byPlanet = new Map();
+            const aspects = [], other = [];
+            sections.forEach(sec => {
+                if (sec.aspect) { aspects.push(sec); return; }
+                if (!sec.planet || !ASTRO_ICON_PATHS[sec.planet]) { other.push(sec); return; }
+                const m = byPlanet.get(sec.planet) || { planet: sec.planet, parts: [] };
+                if (sec.place) m.place = sec.place;
+                if (sec.house) m.house = sec.house;
+                m.parts.push(sec);
+                byPlanet.set(sec.planet, m);
+            });
+            const merged = [...byPlanet.values()].map(m => {
+                const parts = m.parts.slice().sort((a, b) => (a.house ? 1 : 0) - (b.house ? 1 : 0));
+                return {
+                    planet: m.planet, place: m.place, house: m.house, merged: true,
+                    title: parts.map(x => x.title).filter(Boolean).join(' · '),
+                    body: parts.map(x => (parts.length > 1 && x.title ? x.title + '\n' : '') + x.body).join('\n\n')
+                };
+            });
+            return merged.concat(aspects, other);
+        }
         function renderNatalReading(reading) {
-            renderReadingRows('natalReadingList', 'natalReadingRows', reading, () => true);
+            const r = reading && Array.isArray(reading.sections)
+                ? Object.assign({}, reading, { sections: mergeNatalSections(reading.sections) }) : reading;
+            renderReadingRows('natalReadingList', 'natalReadingRows', r, () => true);
         }
         function renderReadingRows(boxId, listId, reading, isCurrent) {
             const box = document.getElementById(boxId);
