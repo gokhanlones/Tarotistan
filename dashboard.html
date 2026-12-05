@@ -191,25 +191,11 @@
         }
         .horoscope-date.hidden, .horoscope-date:empty { display: none; }
 
-        /* Günlük harita yorumu (FreeAstroAPI transit + Gemini çevirisi) */
-        .natal-reading { padding: 4px 4px 24px; margin-top: 8px; text-align: left; }
-        .natal-reading.hidden { display: none; }
-        /* Başlık, "Günlük Burç Yorumu" (.horoscope-title) ile aynı boyut ve renkte */
+        /* Bölüm başlığı, "Günlük Burç Yorumu" (.horoscope-title) ile aynı boyut ve renkte */
         .natal-reading-heading {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.8rem; font-weight: 400; color: #54595d;
             padding-bottom: 6px; border-bottom: 1px solid #a2a9b1; margin-bottom: 4px;
-        }
-        .natal-reading-item h3 {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: 0.95rem; font-weight: 700; color: #202122; margin: 14px 0 4px;
-        }
-        .natal-reading-icons { display: flex; align-items: center; justify-content: center; gap: 70px; margin: 20px 0 8px; }
-        .natal-reading-icons svg { width: 26px; height: 26px; color: #000; }
-        .natal-reading-icons svg.aspect { width: 18px; height: 18px; color: #54595d; }
-        .natal-reading-item p {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: 0.95rem; color: #202122; line-height: 1.6; margin: 0;
         }
 
         /* Günlük tarot: son okumanın (24 saat içinde) niyeti, kartları ve yorumu */
@@ -535,10 +521,6 @@
             <div class="horoscope-desc" id="horoscopeDesc"></div>
             <div class="horoscope-date hidden" id="horoscopeDate"></div>
         </div>
-        <div class="natal-reading hidden" id="natalReading">
-            <div class="natal-reading-heading">Günlük Harita Yorumu</div>
-            <div id="natalReadingBody"></div>
-        </div>
         <div class="tarot-reading hidden" id="tarotReading">
             <div class="natal-reading-heading">Günlük Tarot</div>
             <div class="tarot-reading-intent" id="tarotReadingIntent"></div>
@@ -733,78 +715,6 @@
             set('sunSign', signOf(planet('sun')));
         }
 
-        // Günlük harita yorumu: scripts/fetch-natal.js her gün users/{uid}.dailyReading'i
-        // (Türkçe bölümler) üzerine yazar; burada sadece gösterilir.
-        // Gezegen ve açı ikonları: üstteki Yükselen/Ay/Güneş ile aynı çizgi tarzı
-        const ASTRO_ICON_PATHS = {
-            sun:     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
-            moon:    '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
-            mercury: '<circle cx="12" cy="11" r="4"/><path d="M12 15v7M9 19h6M8.5 3.5a4 4 0 0 0 7 0"/>',
-            venus:   '<circle cx="12" cy="9" r="5"/><path d="M12 14v8M9 18.5h6"/>',
-            mars:    '<circle cx="10" cy="14" r="5"/><path d="M13.5 10.5L20 4M15 4h5v5"/>',
-            jupiter: '<path d="M6 6a4 4 0 0 1 6 4.5L6 17h13M15 3v19"/>',
-            saturn:  '<path d="M8 3v12M5 6h6M8 11a4 4 0 0 1 7 3c0 3-3 4-2 7"/>',
-            uranus:  '<circle cx="12" cy="18" r="3"/><path d="M12 15V5M7 3v8M17 3v8M7 7h10"/>',
-            neptune: '<path d="M5 5v3a7 7 0 0 0 14 0V5M12 3v19M8 18h8"/>',
-            pluto:   '<circle cx="12" cy="6" r="3"/><path d="M6 6a6 6 0 0 0 12 0M12 12v10M8 17h8"/>',
-            true_node:'<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M6 14.5V11a6 6 0 0 1 12 0v3.5"/>',
-            north_node:'<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M6 14.5V11a6 6 0 0 1 12 0v3.5"/>',
-            chiron:  '<circle cx="12" cy="18" r="3"/><path d="M12 15V3M12 9l5-5M12 9l5 4"/>',
-            lilith:  '<path d="M16 3.5a6 6 0 1 0 0 11 7 7 0 0 1 0-11zM11 15v7M8 19h6"/>'
-        };
-        const ASPECT_ICON_PATHS = {
-            conjunction: '<circle cx="9" cy="15" r="5"/><path d="M12.5 11.5L20 4"/>',
-            opposition:  '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M8 16l8-8"/>',
-            trine:       '<path d="M12 4L21 20H3z"/>',
-            square:      '<rect x="5" y="5" width="14" height="14"/>',
-            sextile:     '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'
-        };
-        function astroSvg(paths, cls, label) {
-            return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
-                'stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + label + '">' + paths + '</svg>';
-        }
-        function aspectIcons(asp) {
-            if (!asp || !ASTRO_ICON_PATHS[asp.a] || !ASTRO_ICON_PATHS[asp.b] || !ASPECT_ICON_PATHS[asp.type]) return null;
-            const row = document.createElement('div');
-            row.className = 'natal-reading-icons';
-            row.innerHTML = astroSvg(ASTRO_ICON_PATHS[asp.a], '', asp.a) +
-                astroSvg(ASPECT_ICON_PATHS[asp.type], 'aspect', asp.type) +
-                astroSvg(ASTRO_ICON_PATHS[asp.b], '', asp.b);
-            return row;
-        }
-
-        // Yorum bugüne ait mi? Tarih Türkiye saatine göre YYYY-MM-DD; bazı tarayıcılar
-        // 'en-CA' biçimini farklı verdiği için parçalardan kurulur. Yedek olarak
-        // son 24 saatte yazılmış yorum da bugünün sayılır.
-        function isTodaysReading(reading) {
-            const parts = {};
-            new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
-                .formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
-            if (reading.date === parts.year + '-' + parts.month + '-' + parts.day) return true;
-            const t = reading.updatedAt && reading.updatedAt.toDate ? reading.updatedAt.toDate().getTime() : 0;
-            return !!t && Date.now() - t < 24 * 60 * 60 * 1000;
-        }
-
-        function renderDailyReading(reading) {
-            const box = document.getElementById('natalReading');
-            const body = document.getElementById('natalReadingBody');
-            body.innerHTML = '';
-            const sections = reading && Array.isArray(reading.sections)
-                ? reading.sections.filter(sec => typeof sec.body === 'string' && sec.body.trim() && !sec.body.includes('[object Object]'))
-                : [];
-            if (!sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
-            sections.forEach(sec => {
-                const item = document.createElement('div');
-                item.className = 'natal-reading-item';
-                const icons = aspectIcons(sec.aspect);
-                if (icons) { icons.title = sec.title || ''; item.appendChild(icons); }
-                else if (sec.title) { const h = document.createElement('h3'); h.textContent = sec.title; item.appendChild(h); }
-                const p = document.createElement('p'); p.textContent = sec.body || ''; item.appendChild(p);
-                body.appendChild(item);
-            });
-            box.classList.remove('hidden');
-        }
-
         // Günlük tarot: son okuma (users/{uid}/readings) 24 saat içindeyse niyet, kartlar
         // ve yorum gösterilir; değilse bölüm hiç görünmez (tarot.html'deki 24 saat kuralı).
         // Tarot okuması bitince buraya yönlendirilir (ad.html → dashboard.html#tarot);
@@ -933,12 +843,10 @@
                 const userDoc   = await db.collection('users').doc(user.uid).get();
                 const birthInfo = userDoc.exists ? userDoc.data().birthInfo : null;
                 renderBigThree(userDoc.exists ? userDoc.data().natalChart : null);
-                renderDailyReading(userDoc.exists ? userDoc.data().dailyReading : null);
                 loadTarotReading(user.uid);
                 // Eksikse Worker'dan anında al (astro-client.js)
                 const docData = userDoc.exists ? userDoc.data() : {};
                 astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
-                astroEnsureDailyReading(user.uid, docData).then(d => renderDailyReading(d.dailyReading));
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 await loadAndShowHoroscope(user.uid, birthInfo);
                 scrollToTarot();
