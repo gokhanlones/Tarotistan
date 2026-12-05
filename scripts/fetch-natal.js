@@ -81,7 +81,7 @@ function pickChart(data) {
     };
 }
 
-async function fetchNatal(b) {
+async function fetchNatal(b, withInterpretation) {
     return callApi('/api/v1/natal/calculate', {
         year: b.year, month: b.month, day: b.day,
         hour: b.hour, minute: b.minute, time_known: true,
@@ -90,7 +90,9 @@ async function fetchNatal(b) {
         tz_str: b.timezone || 'AUTO',
         house_system: 'placidus',
         zodiac_type: 'tropical',
-        include_features: ['chiron', 'lilith', 'true_node']
+        include_features: ['chiron', 'lilith', 'true_node'],
+        // Yorum metinleri ancak açıkça istenince gelir
+        ...(withInterpretation ? { interpretation: { enable: true, style: 'improved' } } : {})
     });
 }
 
@@ -425,7 +427,7 @@ async function processNatalReadings() {
         const u = doc.data();
         await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
         try {
-            const data = await fetchNatal(u.birthInfo);
+            const data = await fetchNatal(u.birthInfo, true);
             const d = data && data.data ? data.data : data;
             const sections = extractSections(d);
             if (!sections.length) throw new Error('Doğum haritası yanıtında yorum yok');
