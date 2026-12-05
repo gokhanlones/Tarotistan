@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MISTI'X</title>
+    <script>
+        // Yeni çekim hakkı gelene kadar (son okumadan 24 saat) tarot yerine sonuç sayfası açılır
+        try { if (Date.now() < (parseInt(localStorage.getItem('mistix_tarot_until'), 10) || 0)) location.replace('result.html'); } catch (e) {}
+    </script>
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
     <script src="birth-sheet.js?v=20261205c"></script>
@@ -773,6 +777,7 @@
                     const lastData = lastQuery.docs[0].data();
                     if (lastData.createdAt && isWithin24h(lastData.createdAt)) {
                         lockCards(formatRemainingTime(lastData.createdAt));
+                        location.replace('result.html'); // çekim hakkı yok: sonuç sayfasına geç
                     }
                 }
 
