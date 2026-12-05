@@ -162,6 +162,12 @@ function todayLocal() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: READING_TZ }).format(new Date());
 }
 
+// "aspect.sun.trine.moon" → ikonlar için { a: 'sun', type: 'trine', b: 'moon' }
+function parseAspectKey(key) {
+    const m = /^aspect\.([a-z_]+)\.([a-z_]+)\.([a-z_]+)$/.exec(key || '');
+    return m ? { a: m[1], type: m[2], b: m[3] } : null;
+}
+
 // Transit yorumundan başlık + metin listesi çıkarır.
 function extractSections(data) {
     const sections = (data.interpretation && data.interpretation.sections) || {};
@@ -169,13 +175,14 @@ function extractSections(data) {
     for (const list of Object.values(sections)) {
         if (!Array.isArray(list)) continue;
         for (const item of list) {
-            if (item && item.body) out.push({ title: item.title || '', body: item.body });
+            if (item && item.body) out.push({ key: item.key || '', title: item.title || '', body: item.body });
         }
     }
     return out;
 }
 
 async function translateWithGemini(sections) {
+    sections = sections.map(({ title, body }) => ({ title, body }));
     const prompt = 'Aşağıdaki JSON, bir kişinin bugünkü transit astroloji yorumudur (İngilizce). ' +
         'Her öğenin "title" ve "body" alanlarını doğal, akıcı ve samimi bir Türkçeye çevir. ' +
         'Anlamı koru, ekleme veya çıkarma yapma. Gezegen ve açı adlarını Türkçe astroloji terimleriyle yaz ' +
@@ -228,6 +235,10 @@ async function processDailyReadings() {
             const sections = extractSections(data);
             if (!sections.length) throw new Error('Transit yanıtında yorum yok');
             const tr = await translateWithGemini(sections);
+            // Çeviri aynı sırada döner; ikon bilgisi API anahtarından eklenir.
+            if (tr.length === sections.length) {
+                tr.forEach((t, i) => { const asp = parseAspectKey(sections[i].key); if (asp) t.aspect = asp; });
+            }
             // Üzerine yazılır: her gün tek belge
             await doc.ref.update({
                 dailyReading: { date: today, sections: tr, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() }
