@@ -6,7 +6,8 @@
     <title>MISTI'X</title>
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
-    <script src="birth-sheet.js?v=20261205b" data-auto-open></script>
+    <script src="birth-sheet.js?v=20261205c" data-auto-open></script>
+    <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -766,6 +767,9 @@
         // Doğum bilgileri artık alttan yükselen ortak sayfada (birth-sheet.js)
         function openBirthModal() { openBirthSheet(); }
 
+        // Doğum bilgisi kaydedilince harita yenilenir (birth-sheet.js → astro-client.js)
+        document.addEventListener('astro-updated', e => renderBigThree(e.detail && e.detail.natalChart));
+
         document.addEventListener('birthinfo-saved', async function(e) {
             const user = auth.currentUser;
             if (!user) return;
@@ -814,6 +818,10 @@
                 const birthInfo = userDoc.exists ? userDoc.data().birthInfo : null;
                 renderBigThree(userDoc.exists ? userDoc.data().natalChart : null);
                 renderDailyReading(userDoc.exists ? userDoc.data().dailyReading : null);
+                // Eksikse Worker'dan anında al (astro-client.js)
+                const docData = userDoc.exists ? userDoc.data() : {};
+                astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
+                astroEnsureDailyReading(user.uid, docData).then(d => renderDailyReading(d.dailyReading));
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 await loadAndShowHoroscope(user.uid, birthInfo);
             } catch (e) {
