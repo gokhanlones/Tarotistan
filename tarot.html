@@ -529,9 +529,7 @@
             <span></span><span></span><span></span>
         </button>
         <div class="topbar-title" id="dashboardTitle"></div>
-        <div class="topbar-icon hidden" id="topbarIcon">
-            <img src="eye_icon_circle.png" alt="Sonuçlar">
-        </div>
+        <div class="topbar-icon hidden" id="topbarIcon" aria-hidden="true"></div>
     </div>
 
     <div class="content">
@@ -770,19 +768,12 @@
                 const lastQuery = await db.collection('users').doc(userId)
                     .collection('readings').orderBy('createdAt', 'desc').limit(1).get();
 
-                let hasValidAiComment = false;
-
                 if (!lastQuery.empty) {
                     const lastData = lastQuery.docs[0].data();
-                    if (lastData.aiInterpretation?.trim() && lastData.createdAt && isWithin24h(lastData.createdAt)) {
-                        hasValidAiComment = true;
-                    }
                     if (lastData.createdAt && isWithin24h(lastData.createdAt)) {
                         lockCards(formatRemainingTime(lastData.createdAt));
                     }
                 }
-
-                document.getElementById('topbarIcon').classList.toggle('hidden', !hasValidAiComment);
 
                 if (!lastQuery.empty && lastQuery.docs[0].data().createdAt &&
                     isWithin24h(lastQuery.docs[0].data().createdAt)) return;
@@ -790,7 +781,6 @@
                 unlockCards();
             } catch (e) {
                 console.log('Last reading check error:', e);
-                document.getElementById('topbarIcon').classList.add('hidden');
                 lockCards(t('cooldownMessage'));
             }
         }
@@ -802,7 +792,6 @@
         document.getElementById('menuBtn').addEventListener('click', openSidebar);
         document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
         document.getElementById('sidebarBirthItem').addEventListener('click', openBirthSheet);
-        document.getElementById('topbarIcon').addEventListener('click', () => { window.location.href = 'result.html'; });
 
         let currentReadingType = null;
         const intentOverlay = document.getElementById('intentOverlay');

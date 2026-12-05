@@ -90,9 +90,7 @@
             <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <div class="topbar-title" id="pageTitle"></div>
-        <div class="topbar-icon hidden" id="topbarIcon">
-            <img src="eye_icon_circle.png" alt="Sonuçlar">
-        </div>
+        <div class="topbar-icon hidden" id="topbarIcon" aria-hidden="true"></div>
     </div>
 
     <div class="content" id="contentArea" style="display:none;">
@@ -176,8 +174,6 @@
                 window.location.href = 'dashboard.html';
             } else if (prev && prev.includes('cardsinfo.html')) {
                 window.location.href = 'cardsinfo.html';
-            } else if (prev && prev.includes('result.html')) {
-                window.location.href = 'result.html';
             } else if (prev && prev.includes('astroloji.html')) {
                 window.location.href = 'astroloji.html';
             } else if (prev && prev.includes('tarot.html')) {
@@ -257,7 +253,6 @@
                     const prev = document.referrer;
                     if (prev && prev.includes('dashboard.html')) window.location.href = 'dashboard.html';
                     else if (prev && prev.includes('cardsinfo.html')) window.location.href = 'cardsinfo.html';
-                    else if (prev && prev.includes('result.html')) window.location.href = 'result.html';
                     else if (prev && prev.includes('astroloji.html')) window.location.href = 'astroloji.html';
                     else if (prev && prev.includes('tarot.html')) window.location.href = 'tarot.html';
                     else window.location.href = 'dashboard.html';
