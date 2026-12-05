@@ -114,17 +114,19 @@
 
         /* Yıllık dönem (profeksiyon): içinde bulunulan satır belirgin */
         /* Yıllık dönem kartları: sığarsa 3, sığmazsa 2 yan yana */
-        #profectionRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+        #profectionRows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .profection-year {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.8rem; color: #54595d; text-align: center; margin: -12px 0 14px; white-space: pre-line; line-height: 1.4;
+        }
         .period-card {
             display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
-            padding: 14px 6px 12px; border: 1px solid #eaecf0; border-radius: 10px; color: #54595d;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.8rem; line-height: 1.25;
+            padding: 12px 2px 10px; border: 1px solid #eaecf0; border-radius: 10px; color: #54595d; min-width: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.74rem; line-height: 1.25;
         }
         .period-card svg { width: 24px; height: 24px; color: #a2a9b1; margin-bottom: 4px; }
-        .period-card .pc-house { font-size: 0.95rem; font-weight: 600; color: #202122; }
-        .period-card .pc-date { font-size: 0.72rem; margin-top: 4px; white-space: pre-line; }
-        .period-card.year { border-color: #000; color: #202122; }
-        .period-card.year svg { color: #000; }
+        .period-card .pc-house { font-size: 0.88rem; font-weight: 600; color: #202122; }
+        .period-card .pc-date { font-size: 0.68rem; margin-top: 4px; white-space: pre-line; }
         .period-card.current { background: #000; border-color: #000; color: #fff; }
         .period-card.current svg, .period-card.current .pc-house { color: #fff; }
 
@@ -266,6 +268,7 @@
         </div>
         <div class="group-empty hidden" id="groupEmpty">Bu bölüm henüz hazır değil. Birazdan tekrar bak.</div>
         <div class="reading-list hidden" id="profectionList">
+            <div class="profection-year" id="profectionYear"></div>
             <div id="profectionRows"></div>
         </div>
         <div class="reading-list hidden tab-off" id="natalReadingList">
@@ -456,14 +459,13 @@
             card.className = 'period-card ' + cls;
             const now = Date.now();
             const current = x.start && x.end && new Date(x.start).getTime() <= now && now < new Date(x.end).getTime();
-            if (current && cls !== 'year') card.classList.add('current');
+            if (current) card.classList.add('current');
             const icon = ASTRO_ICON_PATHS[x.lord] ? astroSvg(ASTRO_ICON_PATHS[x.lord], '', x.lord) : '';
             card.innerHTML = icon + '<span class="pc-house"></span><span class="pc-sign"></span><span class="pc-lord"></span><span class="pc-date"></span>';
             card.querySelector('.pc-house').textContent = x.house + '. Ev';
             card.querySelector('.pc-sign').textContent = signTr(x.sign);
             card.querySelector('.pc-lord').textContent = PLANET_TR[x.lord] || '';
-            const withYear = cls === 'year';
-            card.querySelector('.pc-date').textContent = shortDate(x.start, withYear) + ' –' + (withYear ? '\n' : ' ') + shortDate(x.end, withYear);
+            card.querySelector('.pc-date').textContent = shortDate(x.start) + '\n' + shortDate(x.end);
             return card;
         }
         function renderProfection(p) {
@@ -471,7 +473,9 @@
             const list = document.getElementById('profectionRows');
             list.innerHTML = '';
             if (!p || !p.annual || !p.annual.house) { box.classList.add('hidden'); return; }
-            list.appendChild(periodCard(p.annual, 'year'));
+            const a = p.annual;
+            document.getElementById('profectionYear').textContent = 'Bu yıl: ' + a.house + '. Ev · ' + signTr(a.sign) +
+                (PLANET_TR[a.lord] ? ' · ' + PLANET_TR[a.lord] : '') + '\n' + shortDate(a.start, true) + ' – ' + shortDate(a.end, true);
             (p.monthly || []).forEach(m => list.appendChild(periodCard(m, 'month')));
             box.classList.remove('hidden');
         }
