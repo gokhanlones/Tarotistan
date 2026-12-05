@@ -815,6 +815,23 @@
             setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
         }
 
+        // Yorumdaki fazla boş satırları sıkıştırır: başlık paragrafın hemen üstünde,
+        // bölümler arasında tek boş satır kalır.
+        function tidyReading(text) {
+            const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim());
+            const out = [];
+            lines.forEach(line => {
+                if (!line) { if (out.length && out[out.length - 1] !== '') out.push(''); return; }
+                const prev = out[out.length - 2];
+                const isHeading = l => l && l.length <= 40 && !/[.!?:;,…]$/.test(l);
+                // Başlıktan sonraki boş satırı kaldır
+                if (out[out.length - 1] === '' && isHeading(prev)) out.pop();
+                out.push(line);
+            });
+            while (out.length && out[out.length - 1] === '') out.pop();
+            return out.join('\n');
+        }
+
         async function loadTarotReading(uid) {
             const box = document.getElementById('tarotReading');
             try {
@@ -853,7 +870,7 @@
                 intentEl.style.display = r.intent ? '' : 'none';
                 const textEl = document.getElementById('tarotReadingText');
                 const ai = (r.aiInterpretation || '').trim();
-                textEl.textContent = ai;
+                textEl.textContent = tidyReading(ai);
                 textEl.style.display = ai ? '' : 'none';
                 box.classList.remove('hidden');
                 scrollToTarot();
