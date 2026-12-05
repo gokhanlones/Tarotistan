@@ -190,6 +190,23 @@
         }
         .horoscope-date.hidden, .horoscope-date:empty { display: none; }
 
+        /* Günlük harita yorumu (FreeAstroAPI transit + Gemini çevirisi) */
+        .natal-reading { padding: 4px 4px 24px; margin-top: 8px; text-align: left; }
+        .natal-reading.hidden { display: none; }
+        .natal-reading-heading {
+            font-family: Georgia, 'Linux Libertine', 'Times New Roman', Times, serif;
+            font-size: 1.35rem; font-weight: 400; color: #000;
+            padding-bottom: 6px; border-bottom: 1px solid #a2a9b1; margin-bottom: 12px;
+        }
+        .natal-reading-item h3 {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.95rem; font-weight: 700; color: #202122; margin: 14px 0 4px;
+        }
+        .natal-reading-item p {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.95rem; color: #202122; line-height: 1.6; margin: 0;
+        }
+
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0;
             height: 68px;
@@ -493,6 +510,10 @@
             <div class="horoscope-desc" id="horoscopeDesc"></div>
             <div class="horoscope-date hidden" id="horoscopeDate"></div>
         </div>
+        <div class="natal-reading hidden" id="natalReading">
+            <div class="natal-reading-heading">Günlük Harita Yorumu</div>
+            <div id="natalReadingBody"></div>
+        </div>
     </div>
 
     <div class="bottom-nav">
@@ -681,6 +702,23 @@
             set('sunSign', signOf(planet('sun')));
         }
 
+        // Günlük harita yorumu: scripts/fetch-natal.js her gün users/{uid}.dailyReading'i
+        // (Türkçe bölümler) üzerine yazar; burada sadece gösterilir.
+        function renderDailyReading(reading) {
+            const box = document.getElementById('natalReading');
+            const body = document.getElementById('natalReadingBody');
+            body.innerHTML = '';
+            if (!reading || !Array.isArray(reading.sections) || !reading.sections.length) { box.classList.add('hidden'); return; }
+            reading.sections.forEach(sec => {
+                const item = document.createElement('div');
+                item.className = 'natal-reading-item';
+                if (sec.title) { const h = document.createElement('h3'); h.textContent = sec.title; item.appendChild(h); }
+                const p = document.createElement('p'); p.textContent = sec.body || ''; item.appendChild(p);
+                body.appendChild(item);
+            });
+            box.classList.remove('hidden');
+        }
+
         // Doğum bilgileri artık alttan yükselen ortak sayfada (birth-sheet.js)
         function openBirthModal() { openBirthSheet(); }
 
@@ -731,6 +769,7 @@
                 const userDoc   = await db.collection('users').doc(user.uid).get();
                 const birthInfo = userDoc.exists ? userDoc.data().birthInfo : null;
                 renderBigThree(userDoc.exists ? userDoc.data().natalChart : null);
+                renderDailyReading(userDoc.exists ? userDoc.data().dailyReading : null);
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 await loadAndShowHoroscope(user.uid, birthInfo);
             } catch (e) {

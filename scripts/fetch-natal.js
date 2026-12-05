@@ -15,6 +15,10 @@
 //
 // Ücretsiz plan kotası küçük (200 istek), bu yüzden her çalıştırmada en fazla
 // MAX_NATAL_PER_RUN harita çekilir.
+// 3) Günlük harita yorumu: haritası hazır kullanıcılar için günde bir kez
+//    transit yorumu çekilir (/api/v1/transits/calculate), Gemini ile Türkçeye
+//    çevrilir ve users/{uid}.dailyReading'e yazılır. Belge her gün üzerine
+//    yazılır, birikmez. GEMINI_API_KEY secret'ı yoksa bu adım atlanır.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const { initializeApp, cert } = require('firebase-admin/app');
@@ -23,6 +27,9 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const API_BASE = 'https://api.freeastroapi.com';
 const MAX_NATAL_PER_RUN = 10;
 const MAX_ATTEMPTS = 3;
+const MAX_READINGS_PER_RUN = 20;
+const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const READING_TZ = 'Europe/Istanbul';
 
 const API_KEY = process.env.FREEASTRO_API_KEY;
 if (!process.env.FIREBASE_SERVICE_ACCOUNT || !API_KEY) {
@@ -150,9 +157,97 @@ async function processDailySky() {
     console.log(`Günlük gökyüzü kaydedildi: ${id}`);
 }
 
+// Günün tarihi Türkiye saatine göre (YYYY-MM-DD)
+function todayLocal() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: READING_TZ }).format(new Date());
+}
+
+// Transit yorumundan başlık + metin listesi çıkarır.
+function extractSections(data) {
+    const sections = (data.interpretation && data.interpretation.sections) || {};
+    const out = [];
+    for (const list of Object.values(sections)) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+            if (item && item.body) out.push({ title: item.title || '', body: item.body });
+        }
+    }
+    return out;
+}
+
+async function translateWithGemini(sections) {
+    const prompt = 'Aşağıdaki JSON, bir kişinin bugünkü transit astroloji yorumudur (İngilizce). ' +
+        'Her öğenin "title" ve "body" alanlarını doğal, akıcı ve samimi bir Türkçeye çevir. ' +
+        'Anlamı koru, ekleme veya çıkarma yapma. Gezegen ve açı adlarını Türkçe astroloji terimleriyle yaz ' +
+        '(ör. Sun=Güneş, Moon=Ay, Trine=Üçgen, Square=Kare, Opposition=Karşıt, Conjunction=Kavuşum, Sextile=Altmışlık, ' +
+        'Transit=Transit, Natal=Doğum). Aynı sırayla, aynı yapıda bir JSON dizisi döndür: [{"title": "...", "body": "..."}].\n\n' +
+        JSON.stringify(sections);
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+        method: 'POST',
+        headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.3, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
+        })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error('Gemini: ' + JSON.stringify(data.error).slice(0, 300));
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parsed = JSON.parse(text || '[]');
+    if (!Array.isArray(parsed) || !parsed.length) throw new Error('Gemini boş yanıt döndü');
+    return parsed.map(x => ({ title: String(x.title || ''), body: String(x.body || '') }));
+}
+
+async function processDailyReadings() {
+    if (!GEMINI_KEY) { console.log('GEMINI_API_KEY yok, günlük yorum atlandı.'); return; }
+    const today = todayLocal();
+    const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
+    const due = ready.docs.filter(d => {
+        const r = d.data().dailyReading;
+        const a = d.data().dailyReadingAttempts;
+        const failedToday = a && a.date === today && a.count >= 2; // kota için günde en fazla 2 deneme
+        return !(r && r.date === today) && !failedToday && isComplete(d.data().birthInfo);
+    }).slice(0, MAX_READINGS_PER_RUN);
+    if (!due.length) { console.log('Günlük yorumu bekleyen kullanıcı yok.'); return; }
+
+    let done = 0;
+    for (const doc of due) {
+        const b = doc.data().birthInfo;
+        await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const data = await callApi('/api/v1/transits/calculate', {
+                natal: {
+                    year: b.year, month: b.month, day: b.day, hour: b.hour, minute: b.minute,
+                    time_known: true, city: b.place || b.city, lat: b.latitude, lng: b.longitude,
+                    tz_str: b.timezone || 'AUTO'
+                },
+                transit_date: new Date().toISOString().slice(0, 16),
+                current_city: b.place || b.city, current_lat: b.latitude, current_lng: b.longitude,
+                tz_str: b.timezone || 'AUTO'
+            });
+            const sections = extractSections(data);
+            if (!sections.length) throw new Error('Transit yanıtında yorum yok');
+            const tr = await translateWithGemini(sections);
+            // Üzerine yazılır: her gün tek belge
+            await doc.ref.update({
+                dailyReading: { date: today, sections: tr, source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp() }
+            });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            const a = doc.data().dailyReadingAttempts;
+            const count = (a && a.date === today ? a.count : 0) + 1;
+            await doc.ref.update({ dailyReadingAttempts: { date: today, count } });
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Günlük yorum yazıldı: ${done}`);
+}
+
 (async () => {
     let failed = false;
     try { await processPendingNatal(); } catch (e) { failed = true; console.error(e); }
     try { await processDailySky(); } catch (e) { failed = true; console.error(e); }
+    try { await processDailyReadings(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
