@@ -18,17 +18,19 @@
 // 3) Günlük harita yorumu: haritası hazır kullanıcılar için günde bir kez
 //    transit yorumu çekilir (/api/v1/transits/calculate), Gemini ile Türkçeye
 //    çevrilir ve users/{uid}.dailyReading'e yazılır. Belge her gün üzerine
-//    yazılır, birikmez. GEMINI_API_KEY secret'ı yoksa bu adım atlanır.
+//    yazılır, birikmez. Gemini anahtarı Firebase Remote Config'teki
+//    gemini_api_key parametresinden okunur (sitenin kullandığı anahtar).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getRemoteConfig } = require('firebase-admin/remote-config');
 
 const API_BASE = 'https://api.freeastroapi.com';
 const MAX_NATAL_PER_RUN = 10;
 const MAX_ATTEMPTS = 3;
 const MAX_READINGS_PER_RUN = 20;
-const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
+let GEMINI_KEY = '';
 const READING_TZ = 'Europe/Istanbul';
 
 const API_KEY = process.env.FREEASTRO_API_KEY;
@@ -206,7 +208,10 @@ async function translateWithGemini(sections) {
 }
 
 async function processDailyReadings() {
-    if (!GEMINI_KEY) { console.log('GEMINI_API_KEY yok, günlük yorum atlandı.'); return; }
+    const template = await getRemoteConfig().getTemplate();
+    const param = template.parameters && template.parameters.gemini_api_key;
+    GEMINI_KEY = String((param && param.defaultValue && param.defaultValue.value) || '').trim();
+    if (!GEMINI_KEY) { console.log("Remote Config'te gemini_api_key yok, günlük yorum atlandı."); return; }
     const today = todayLocal();
     const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
     const due = ready.docs.filter(d => {
