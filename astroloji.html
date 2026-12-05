@@ -332,12 +332,19 @@
             return null;
         }
 
+        // Eski kayıtlardaki etiket satırlarını ve yabancı karakterleri gizler
+        function cleanReadingText(str) {
+            return String(str || '').replace(/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g, '')
+                .split('\n').filter(line => !/^[\p{L}\d]+([-_][\p{L}\d]+)+$/u.test(line.trim()))
+                .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
         function renderDailyReading(reading) {
             const box = document.getElementById('readingList');
             const list = document.getElementById('readingRows');
             list.innerHTML = '';
             const sections = reading && Array.isArray(reading.sections)
-                ? reading.sections.filter(sec => typeof sec.body === 'string' && sec.body.trim() && !sec.body.includes('[object Object]'))
+                ? reading.sections.filter(sec => typeof sec.body === 'string' && cleanReadingText(sec.body) && !sec.body.includes('[object Object]'))
                 : [];
             if (!sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
             sections.forEach(sec => {
@@ -361,7 +368,7 @@
             head.innerHTML = icons || '';
             head.style.display = icons ? '' : 'none';
             document.getElementById('readingSheetTitle').textContent = sec.title || '';
-            document.getElementById('readingSheetBody').textContent = sec.body || '';
+            document.getElementById('readingSheetBody').textContent = cleanReadingText(sec.body);
             readingSheet.scrollTop = 0;
             readingSheet.classList.add('open');
             readingSheet.setAttribute('aria-hidden', 'false');
