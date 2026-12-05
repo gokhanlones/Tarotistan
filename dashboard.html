@@ -212,6 +212,28 @@
             font-size: 0.95rem; color: #202122; line-height: 1.6; margin: 0;
         }
 
+        /* Günlük tarot: son okumanın (24 saat içinde) niyeti, kartları ve yorumu */
+        .tarot-reading { padding: 4px 4px 24px; margin-top: 8px; text-align: left; }
+        .tarot-reading.hidden { display: none; }
+        .tarot-reading-intent {
+            font-family: Georgia, 'Linux Libertine', 'Times New Roman', Times, serif;
+            font-size: 1rem; font-style: italic; color: #202122; line-height: 1.4;
+            text-align: center; margin: 16px 0 14px;
+        }
+        .tarot-reading-cards { display: flex; justify-content: center; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+        .tarot-reading-card { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .tarot-reading-card .img { width: 100%; aspect-ratio: 9 / 16; border-radius: 8px; overflow: hidden; border: 1px solid #e8e8ed; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+        .tarot-reading-card.reversed .img { transform: rotate(180deg); }
+        .tarot-reading-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .tarot-reading-card span {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.75rem; color: #202122; text-align: center; line-height: 1.2;
+        }
+        .tarot-reading-text {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.95rem; color: #202122; line-height: 1.6; white-space: pre-wrap; margin: 0;
+        }
+
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0;
             height: 68px;
@@ -519,6 +541,12 @@
             <div class="natal-reading-heading">Günlük Harita Yorumu</div>
             <div id="natalReadingBody"></div>
         </div>
+        <div class="tarot-reading hidden" id="tarotReading">
+            <div class="natal-reading-heading">Günlük Tarot</div>
+            <div class="tarot-reading-intent" id="tarotReadingIntent"></div>
+            <div class="tarot-reading-cards" id="tarotReadingCards"></div>
+            <p class="tarot-reading-text" id="tarotReadingText"></p>
+        </div>
     </div>
 
     <div class="bottom-nav">
@@ -751,7 +779,8 @@
             const box = document.getElementById('natalReading');
             const body = document.getElementById('natalReadingBody');
             body.innerHTML = '';
-            if (!reading || !Array.isArray(reading.sections) || !reading.sections.length) { box.classList.add('hidden'); return; }
+            const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+            if (!reading || reading.date !== today || !Array.isArray(reading.sections) || !reading.sections.length) { box.classList.add('hidden'); return; }
             reading.sections.forEach(sec => {
                 const item = document.createElement('div');
                 item.className = 'natal-reading-item';
@@ -762,6 +791,52 @@
                 body.appendChild(item);
             });
             box.classList.remove('hidden');
+        }
+
+        // Günlük tarot: son okuma (users/{uid}/readings) 24 saat içindeyse niyet, kartlar
+        // ve yorum gösterilir; değilse bölüm hiç görünmez (result.html ile aynı kural).
+        async function loadTarotReading(uid) {
+            const box = document.getElementById('tarotReading');
+            try {
+                const last = await db.collection('users').doc(uid).collection('readings')
+                    .orderBy('createdAt', 'desc').limit(1).get();
+                if (last.empty) return;
+                const r = last.docs[0].data();
+                const created = r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().getTime() : 0;
+                if (!created || Date.now() - created >= 24 * 60 * 60 * 1000) return;
+                const cards = Array.isArray(r.cards) ? r.cards : [];
+                if (!cards.length) return;
+                const res = await fetch('tarot_cards.json');
+                const all = (await res.json()).cards || [];
+                const lang = typeof getLang === 'function' ? getLang() : 'tr';
+                const area = document.getElementById('tarotReadingCards');
+                area.innerHTML = '';
+                cards.forEach(drawn => {
+                    const info = all.find(c => c.id === drawn.id);
+                    if (!info) return;
+                    const slug = info.name_en.toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '_');
+                    const el = document.createElement('div');
+                    el.className = 'tarot-reading-card' + (drawn.reversed ? ' reversed' : '');
+                    const frame = document.createElement('div'); frame.className = 'img';
+                    const img = document.createElement('img');
+                    img.src = 'cards/' + slug + '.jpg'; img.alt = '';
+                    img.onerror = () => { img.onerror = null; img.src = 'onecard.png'; };
+                    frame.appendChild(img);
+                    const name = document.createElement('span');
+                    name.textContent = lang === 'tr' ? info.name_tr : info.name_en;
+                    el.appendChild(frame); el.appendChild(name);
+                    area.appendChild(el);
+                });
+                if (!area.children.length) return;
+                const intentEl = document.getElementById('tarotReadingIntent');
+                intentEl.textContent = r.intent || '';
+                intentEl.style.display = r.intent ? '' : 'none';
+                const textEl = document.getElementById('tarotReadingText');
+                const ai = (r.aiInterpretation || '').trim();
+                textEl.textContent = ai;
+                textEl.style.display = ai ? '' : 'none';
+                box.classList.remove('hidden');
+            } catch (e) { console.error('Tarot okuması yüklenemedi:', e); }
         }
 
         // Doğum bilgileri artık alttan yükselen ortak sayfada (birth-sheet.js)
@@ -818,6 +893,7 @@
                 const birthInfo = userDoc.exists ? userDoc.data().birthInfo : null;
                 renderBigThree(userDoc.exists ? userDoc.data().natalChart : null);
                 renderDailyReading(userDoc.exists ? userDoc.data().dailyReading : null);
+                loadTarotReading(user.uid);
                 // Eksikse Worker'dan anında al (astro-client.js)
                 const docData = userDoc.exists ? userDoc.data() : {};
                 astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
