@@ -773,12 +773,23 @@
             return row;
         }
 
+        // Yorum bugüne ait mi? Tarih Türkiye saatine göre YYYY-MM-DD; bazı tarayıcılar
+        // 'en-CA' biçimini farklı verdiği için parçalardan kurulur. Yedek olarak
+        // son 24 saatte yazılmış yorum da bugünün sayılır.
+        function isTodaysReading(reading) {
+            const parts = {};
+            new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+                .formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+            if (reading.date === parts.year + '-' + parts.month + '-' + parts.day) return true;
+            const t = reading.updatedAt && reading.updatedAt.toDate ? reading.updatedAt.toDate().getTime() : 0;
+            return !!t && Date.now() - t < 24 * 60 * 60 * 1000;
+        }
+
         function renderDailyReading(reading) {
             const box = document.getElementById('natalReading');
             const body = document.getElementById('natalReadingBody');
             body.innerHTML = '';
-            const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-            if (!reading || reading.date !== today || !Array.isArray(reading.sections) || !reading.sections.length) { box.classList.add('hidden'); return; }
+            if (!reading || !Array.isArray(reading.sections) || !reading.sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
             reading.sections.forEach(sec => {
                 const item = document.createElement('div');
                 item.className = 'natal-reading-item';
