@@ -15,6 +15,9 @@
 //
 // Ücretsiz plan kotası küçük (200 istek), bu yüzden her çalıştırmada en fazla
 // MAX_NATAL_PER_RUN harita çekilir.
+// 4) Harita görseli: haritası hazır kullanıcılar için FreeAstroAPI'nin SVG
+//    çarkı (/api/v1/natal/chart/) bir kez çekilip users/{uid}.natalChartSvg'ye
+//    yazılır; doğum bilgisi değişirse (inputKey) yeniden çekilir.
 // 3) Günlük harita yorumu: haritası hazır kullanıcılar için günde bir kez
 //    transit yorumu çekilir (/api/v1/transits/calculate), Gemini ile Türkçeye
 //    çevrilir ve users/{uid}.dailyReading'e yazılır. Belge her gün üzerine
@@ -260,10 +263,66 @@ async function processDailyReadings() {
     console.log(`Günlük yorum yazıldı: ${done}`);
 }
 
+const MAX_SVG_PER_RUN = 10;
+const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
+
+async function fetchChartSvg(b) {
+    const res = await fetch(API_BASE + '/api/v1/natal/chart/', {
+        method: 'POST',
+        headers: { 'x-api-key': API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            year: b.year, month: b.month, day: b.day, hour: b.hour, minute: b.minute, time_known: true,
+            city: b.place || b.city, lat: b.latitude, lng: b.longitude, tz_str: b.timezone || 'AUTO',
+            house_system: 'placidus', zodiac_type: 'tropical',
+            format: 'svg', theme_type: 'light'
+        })
+    });
+    const text = await res.text();
+    if (!res.ok) {
+        const err = new Error(`FreeAstroAPI ${res.status}: ${text.slice(0, 300)}`);
+        err.status = res.status;
+        throw err;
+    }
+    // Yanıt doğrudan SVG ya da { svg: "..." } olabilir
+    let svg = text.trim();
+    if (svg.startsWith('{')) { const j = JSON.parse(svg); svg = j.svg || (j.data && j.data.svg) || ''; }
+    if (!svg.includes('<svg')) throw new Error('SVG gelmedi: ' + text.slice(0, 120));
+    return svg;
+}
+
+async function processChartSvgs() {
+    const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
+    const due = ready.docs.filter(d => {
+        const u = d.data();
+        if (!isComplete(u.birthInfo)) return false;
+        if ((u.natalChartSvgAttempts || 0) >= MAX_ATTEMPTS) return false;
+        return !u.natalChartSvg || u.natalChartSvgKey !== inputKey(u.birthInfo);
+    }).slice(0, MAX_SVG_PER_RUN);
+    if (!due.length) { console.log('Görseli bekleyen harita yok.'); return; }
+
+    let done = 0;
+    for (const doc of due) {
+        const u = doc.data();
+        await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const svg = await fetchChartSvg(u.birthInfo);
+            if (Buffer.byteLength(svg) > MAX_SVG_BYTES) throw new Error('SVG çok büyük: ' + Buffer.byteLength(svg));
+            await doc.ref.update({ natalChartSvg: svg, natalChartSvgKey: inputKey(u.birthInfo), natalChartSvgAttempts: 0 });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            await doc.ref.update({ natalChartSvgAttempts: (u.natalChartSvgAttempts || 0) + 1 });
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Harita görseli yazıldı: ${done}`);
+}
+
 (async () => {
     let failed = false;
     try { await processPendingNatal(); } catch (e) { failed = true; console.error(e); }
     try { await processDailySky(); } catch (e) { failed = true; console.error(e); }
+    try { await processChartSvgs(); } catch (e) { failed = true; console.error(e); }
     try { await processDailyReadings(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
