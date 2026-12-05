@@ -558,8 +558,26 @@
         document.getElementById('readingSheetClose').addEventListener('click', closeReading);
 
         // SVG <img> olarak gösterilir: içindeki script ve stiller sayfayı etkilemez
+        // FreeAstroAPI haritanın köşelerine küçük İngilizce bilgi yazıları (tarih, saat,
+        // yer, ev sistemi) koyuyor; telefonda okunmadığı için gösterirken silinir.
+        // Çarkın içindeki yazılar (burç/gezegen işaretleri, dereceler) kısa olduğu için kalır.
+        function stripChartInfoText(text) {
+            try {
+                const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+                if (doc.querySelector('parsererror')) return text;
+                const INFO = /natal|chart|date|time|location|latitude|longitude|lat|lng|house|zodiac|tropical|sidereal|placidus|koch|equal|whole|utc|gmt|lunar|phase|elements?|qualit|fire|earth|air|water|cardinal|fixed|mutable/i;
+                doc.querySelectorAll('text').forEach(el => {
+                    const node = (el.getAttribute('kr:node') || '');
+                    const s = (el.textContent || '').trim();
+                    if (/^(Chart_Title|Top_Left|Bottom_Left|Elements|Qualities|Fire|Earth|Air|Water|Cardinal|Fixed|Mutable)/.test(node) ||
+                        s.length >= 10 || s.includes(':') || (/[a-z]{3,}/i.test(s) && INFO.test(s))) el.remove();
+                });
+                return new XMLSerializer().serializeToString(doc);
+            } catch (e) { return text; }
+        }
         function svgImage(text) {
             if (!text || !text.includes('<svg')) return null;
+            text = stripChartInfoText(text);
             const img = new Image();
             img.alt = 'Doğum haritası';
             img.src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
