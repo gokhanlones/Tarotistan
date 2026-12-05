@@ -127,7 +127,6 @@
         .period-card.year svg { color: #000; }
         .period-card.current { background: #000; border-color: #000; color: #fff; }
         .period-card.current svg, .period-card.current .pc-house { color: #fff; }
-        .period-card .pc-now { font-size: 0.68rem; font-weight: 600; margin-top: 2px; }
 
         /* Yorum sayfası: alt barın üstünden üst barın altına kadar yükselir */
         .reading-sheet {
@@ -465,10 +464,6 @@
             card.querySelector('.pc-lord').textContent = PLANET_TR[x.lord] || '';
             const withYear = cls === 'year';
             card.querySelector('.pc-date').textContent = shortDate(x.start, withYear) + ' –' + (withYear ? '\n' : ' ') + shortDate(x.end, withYear);
-            if (current && cls !== 'year') {
-                const tag = document.createElement('span'); tag.className = 'pc-now'; tag.textContent = 'Şu an';
-                card.appendChild(tag);
-            }
             return card;
         }
         function renderProfection(p) {
