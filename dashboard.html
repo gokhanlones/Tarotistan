@@ -789,8 +789,11 @@
             const box = document.getElementById('natalReading');
             const body = document.getElementById('natalReadingBody');
             body.innerHTML = '';
-            if (!reading || !Array.isArray(reading.sections) || !reading.sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
-            reading.sections.forEach(sec => {
+            const sections = reading && Array.isArray(reading.sections)
+                ? reading.sections.filter(sec => typeof sec.body === 'string' && sec.body.trim() && !sec.body.includes('[object Object]'))
+                : [];
+            if (!sections.length || !isTodaysReading(reading)) { box.classList.add('hidden'); return; }
+            sections.forEach(sec => {
                 const item = document.createElement('div');
                 item.className = 'natal-reading-item';
                 const icons = aspectIcons(sec.aspect);
