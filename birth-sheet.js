@@ -45,9 +45,6 @@
             transform: translateY(calc(100% + 30px)); transition: transform 0.35s ease;
             font-family: 'Times New Roman', Times, serif; }
         .birth-sheet.active { transform: translateY(0); }
-        /* Alttan açılan sayfalar parmakla aşağı çekilerek kapanır; X yerine tutamaç çizgisi */
-        .birth-sheet::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px;
-            background: #d5d5da; margin: -8px auto 14px; }
         .birth-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
         .birth-sheet-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 1px; color: #000; }
         .birth-sheet-close { width: 36px; height: 36px; margin-right: -8px; background: none; border: none; cursor: pointer;
@@ -138,7 +135,6 @@
         document.body.append(overlay, sheet);
         overlay.addEventListener('click', closeBirthSheet);
         sheet.querySelector('.birth-sheet-close').addEventListener('click', closeBirthSheet);
-        window.mistixSwipeClose(sheet, closeBirthSheet);
         sheet.querySelector('#bsSave').addEventListener('click', save);
         const placeInput = sheet.querySelector('#bsPlace');
         placeInput.addEventListener('input', () => { selectedPlace = null; schedulePlaceSearch(placeInput.value); });
@@ -343,50 +339,6 @@
                 }
             } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
         });
-    });
-
-    // Alttan açılan sayfayı parmakla aşağı çekip kapatma (tüm sayfalarda ortak).
-    // İçerik aşağı kaydırılmışsa önce içerik kayar; en üstteyken çekince sayfa iner.
-    window.mistixSwipeClose = function (sheet, close) {
-        let y0 = null, dy = 0, dragging = false;
-        sheet.addEventListener('touchstart', e => {
-            y0 = null;
-            if (e.touches.length !== 1) return;
-            for (let el = e.target; el && el !== document.body; el = el.parentElement) {
-                if (el.scrollTop > 0) return;
-                if (el === sheet) break;
-            }
-            y0 = e.touches[0].clientY; dy = 0; dragging = false;
-        }, { passive: true });
-        sheet.addEventListener('touchmove', e => {
-            if (y0 == null) return;
-            dy = e.touches[0].clientY - y0;
-            if (!dragging) {
-                if (dy < -4) { y0 = null; return; }
-                if (dy < 10) return;
-                dragging = true;
-                sheet.style.transition = 'none';
-                if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
-            }
-            if (e.cancelable) e.preventDefault();
-            sheet.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
-        }, { passive: false });
-        const end = () => {
-            if (y0 == null) return;
-            y0 = null;
-            if (!dragging) return;
-            dragging = false;
-            sheet.style.transition = '';
-            sheet.style.transform = '';
-            if (dy > Math.min(110, sheet.offsetHeight * 0.25)) close();
-        };
-        sheet.addEventListener('touchend', end);
-        sheet.addEventListener('touchcancel', end);
-    };
-    // Sayfalardaki yorum sayfası (#readingSheet) da aynı şekilde kapanır
-    document.addEventListener('DOMContentLoaded', function () {
-        const rs = document.getElementById('readingSheet'), rc = document.getElementById('readingSheetClose');
-        if (rs && rc) window.mistixSwipeClose(rs, () => rc.click());
     });
 
     // Uyum sayfası (partner-sheet.js) aynı yer aramasını kullanır

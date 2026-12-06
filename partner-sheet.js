@@ -46,7 +46,6 @@
         const close = () => { overlay.classList.remove('active'); sheet.classList.remove('active'); };
         overlay.addEventListener('click', close);
         sheet.querySelector('.birth-sheet-close').addEventListener('click', close);
-        if (window.mistixSwipeClose) window.mistixSwipeClose(sheet, close);
         return { overlay, sheet, content: sheet.querySelector('.sheet-content'), close,
             open() { void sheet.offsetWidth; overlay.classList.add('active'); sheet.classList.add('active'); } };
     }
