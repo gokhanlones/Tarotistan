@@ -313,6 +313,16 @@
         });
     });
 
+    // Uyum sayfası (partner-sheet.js) aynı yer aramasını kullanır
+    window.mistixGeoSearch = async function (q, en) {
+        let results = [];
+        try { results = await geoOpenMeteo(q, en); } catch (e) { console.log('Yer arama (Open-Meteo):', e); }
+        if (!results.length) {
+            try { results = await geoNominatim(q, en); } catch (e) { console.log('Yer arama (Nominatim):', e); }
+        }
+        return results.sort((a, b) => (b.country_code === 'TR') - (a.country_code === 'TR'));
+    };
+    window.mistixPlaceLabel = placeLabel;
     window.isBirthInfoComplete = isComplete;
     window.openBirthSheet = openBirthSheet;
     window.closeBirthSheet = closeBirthSheet;

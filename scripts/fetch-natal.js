@@ -721,6 +721,104 @@ async function processWeeklyReadings() {
     console.log(`Haftalık yorum yazıldı: ${done}`);
 }
 
+// ─── Uyum (sinastri): kullanıcının eklediği kişilerle uyum kartları ──────────
+// Tarayıcı kişiyi users/{uid}.partners.{id}'ye yazar ve synastryPending = true yapar.
+// Burada /api/v2/western/synastrycards çağrılır (kişi başı tek istek), metinler
+// Türkçeye çevrilir ve users/{uid}.synastry.{id}'ye yazılır. rev eşleşmesi:
+// kişi düzenlenince yeniden hesaplanır.
+const MAX_SYNASTRY_PER_RUN = 8;
+const SYN_ASPECT_TYPES = ['conjunction', 'opposition', 'trine', 'square', 'sextile', 'quincunx', 'semisextile', 'semisquare', 'sesquiquadrate'];
+function synPerson(x) {
+    const dt = `${x.year}-${String(x.month).padStart(2, '0')}-${String(x.day).padStart(2, '0')}T${String(x.hour).padStart(2, '0')}:${String(x.minute).padStart(2, '0')}:00`;
+    return { datetime: dt, location: { city: x.place || x.city, lat: x.latitude, lng: x.longitude }, tz_str: x.timezone || 'AUTO' };
+}
+// "aspect.a_mars_opposition_b_jupiter" → { a: 'mars', type: 'opposition', b: 'jupiter' }
+function parseSynKey(key) {
+    const m = new RegExp('a_([a-z_]+?)_(' + SYN_ASPECT_TYPES.join('|') + ')_b_([a-z_]+)$').exec(String(key || ''));
+    return m ? { a: m[1] === 'north_node' ? 'true_node' : m[1], type: m[2], b: m[3] === 'north_node' ? 'true_node' : m[3] } : null;
+}
+// Kart metni: blocks içinde başlığı olan ilk varyant (önce kartın kutbu: supportive/challenging)
+function pickBlock(obj, pol, depth) {
+    if (!obj || typeof obj !== 'object' || (depth || 0) > 4) return null;
+    if (typeof obj.title === 'string' || typeof obj.insight === 'string' || typeof obj.one_liner === 'string') return obj;
+    const keys = Object.keys(obj).sort((x, y) => (y === pol) - (x === pol));
+    for (const k of keys) { const r = pickBlock(obj[k], pol, (depth || 0) + 1); if (r) return r; }
+    return null;
+}
+async function processSynastry() {
+    if (!GEMINI_KEY) { console.log('Gemini anahtarı yok, uyum atlandı.'); return; }
+    const snap = await db.collection('users').where('synastryPending', '==', true).get();
+    if (snap.empty) { console.log('Uyum bekleyen kullanıcı yok.'); return; }
+    let done = 0;
+    outer:
+    for (const doc of snap.docs) {
+        const u = doc.data();
+        if (!isComplete(u.birthInfo)) continue;
+        const partners = u.partners || {};
+        const syn = u.synastry || {};
+        const due = Object.entries(partners).filter(([id, p]) => !(syn[id] && syn[id].rev === p.rev));
+        for (const [id, p] of due) {
+            if (done >= MAX_SYNASTRY_PER_RUN) break outer;
+            const tries = ((u.synastryAttempts || {})[id] || {});
+            const attempt = (tries.rev === p.rev ? tries.count : 0) + 1;
+            await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+            try {
+                const ctx = p.relation === 'friendship' ? 'friendship' : 'romantic';
+                const data = await callApi('/api/v2/western/synastrycards?relationship_context=' + ctx, {
+                    person_a: synPerson(u.birthInfo), person_b: synPerson(p),
+                    settings: { zodiac: 'tropical', house_system: 'placidus', aspect_set: 'major' }
+                });
+                const d = (data && data.data) || data || {};
+                const sum = d.summary || {};
+                const arch = sum.archetype || {};
+                const bands = sum.bands || {};
+                const aspects = (Array.isArray(d.aspects) ? d.aspects : []).slice(0, 15).map(a => {
+                    const pol = a.polarity === 'challenging' ? 'challenging' : 'supportive';
+                    const blk = pickBlock(a.blocks, pol) || {};
+                    return { key: a.key || a.aspect_id, polarity: a.polarity || '', title: textOf(blk.title) || textOf(a.label),
+                        short: textOf(blk.one_liner), text: textOf(blk.insight) };
+                });
+                if (!aspects.length && !sum.scores) throw new Error('Uyum yanıtı boş: ' + JSON.stringify(data).slice(0, 300));
+                // Çeviri: her metin ayrı madde, i ile geri eşlenir
+                const items = [], slots = [];
+                const add = (title, body, set) => { if (body || title) { items.push({ title: title || '', body: body || title }); slots.push(set); } };
+                const out = { rev: p.rev, relation: ctx, overall: (sum.scores || {}).overall ?? null, scores: sum.scores || {},
+                    archetype: '', archetypeText: '', tone: '', core: '', watch: '', narrative: '', aspects: [] };
+                add(textOf(arch.label), textOf(arch.one_liner), t => { out.archetype = t.title; out.archetypeText = t.body; });
+                add('', textOf(bands.bond_tone), t => { out.tone = t.body; });
+                add('', textOf(bands.core_dynamic), t => { out.core = t.body; });
+                add('', textOf(bands.watch_for), t => { out.watch = t.body; });
+                add('', textOf(sum.narrative), t => { out.narrative = t.body; });
+                aspects.forEach((a, n) => {
+                    const ak = parseSynKey(a.key) || {};
+                    out.aspects[n] = { a: ak.a || '', b: ak.b || '', type: ak.type || '', polarity: a.polarity, title: a.title, short: a.short, text: a.text };
+                    add(a.title, a.short || a.title, t => { out.aspects[n].title = t.title; out.aspects[n].short = a.short ? t.body : ''; });
+                    if (a.text) add('', a.text, t => { out.aspects[n].text = t.body; });
+                });
+                if (items.length) {
+                    const tr = await translateWithGemini(items, 'iki kişinin astrolojik uyum (sinastri) yorumudur; "sen" diye hitap edilen kişi ile eklediği kişi arasındaki ilişkiyi anlatır');
+                    tr.forEach(t => { const set = slots[t.i]; if (set) set({ title: t.title, body: t.body }); });
+                }
+                out.updatedAt = FieldValue.serverTimestamp();
+                await doc.ref.update({ ['synastry.' + id]: out, ['synastryAttempts.' + id]: FieldValue.delete() });
+                syn[id] = out;
+                done++;
+            } catch (err) {
+                console.error(doc.id, id, err.message);
+                const upd = { ['synastryAttempts.' + id]: { rev: p.rev, count: attempt } };
+                if (attempt >= MAX_ATTEMPTS) { upd['synastry.' + id] = { rev: p.rev, error: true }; syn[id] = { rev: p.rev }; }
+                await doc.ref.update(upd);
+                if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break outer; }
+            }
+        }
+        // Bu kullanıcıda bekleyen kalmadıysa işareti kaldır
+        if (Object.entries(partners).every(([id, p]) => syn[id] && syn[id].rev === p.rev)) {
+            await doc.ref.update({ synastryPending: false });
+        }
+    }
+    console.log(`Uyum yazıldı: ${done}`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -786,5 +884,6 @@ async function processChartSvgs() {
     try { await processDailyHoroscopes(); } catch (e) { failed = true; console.error(e); }
     try { await processProfections(); } catch (e) { failed = true; console.error(e); }
     try { await processWeeklyReadings(); } catch (e) { failed = true; console.error(e); }
+    try { await processSynastry(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();

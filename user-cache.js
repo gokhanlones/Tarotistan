@@ -39,7 +39,8 @@
         return !!(d.natalChart && d.natalChartSvg &&
             d.dailyHoroscope && d.dailyHoroscope.date === t &&
             d.dailyReading && d.dailyReading.date === t &&
-            d.weeklyReading && d.weeklyReading.week === weekStart());
+            d.weeklyReading && d.weeklyReading.week === weekStart() &&
+            Object.entries(d.partners || {}).every(([id, p]) => d.synastry && d.synastry[id] && d.synastry[id].rev === p.rev));
     }
 
     // Firestore Timestamp'leri JSON'a sığmaz: milisaniye olarak saklanıp geri kurulur
@@ -88,6 +89,8 @@
         p.catch(() => {}).then(() => { if (inflight && inflight.p === p) inflight = null; });
         return p;
     };
+    // Sayfa kendi yazdığı değişikliği önbelleğe de işler (tekrar okumaya gerek kalmaz)
+    window.mistixUserCacheUpdate = function (uid, data) { write(uid, data); };
     window.mistixUserCacheClear = function () {
         try { localStorage.removeItem(KEY); } catch (e) { /* yok say */ }
     };
