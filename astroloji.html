@@ -663,6 +663,9 @@
             return Object.entries(userData.partners || {}).map(([id, p]) => Object.assign({ id }, p))
                 .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         }
+        function synastryWaiting() {
+            return partnerList().some(p => !(userData.synastry && userData.synastry[p.id] && userData.synastry[p.id].rev === p.rev));
+        }
         function userRef() { return firebase.firestore().collection('users').doc(currentUid); }
         function persistLocal() { if (window.mistixUserCacheUpdate) mistixUserCacheUpdate(currentUid, userData); }
 
@@ -832,6 +835,13 @@
                 userData = data;
                 renderSynastry();
                 updateGroupEmpty();
+                // Uyum bekleniyorsa önbelleği atla: sonuç geldiyse hemen görünsün
+                if (synastryWaiting()) {
+                    mistixUserData(uid, { fresh: true }).then(fresh => {
+                        userData = fresh;
+                        renderSynastry();
+                    }).catch(e => console.log('Uyum yenilenemedi:', e));
+                }
                 if (!data.natalChartSvg) {
                     status.textContent = 'Haritan hazırlanıyor…';
                     data = await astroEnsureNatal(uid, data); // Worker'dan anında al
