@@ -424,6 +424,8 @@
                     });
                     log('   Yeni kayıt başarılı, doc ID: ' + docRef.id);
                     await scheduleNotification(user.uid); // İlk okuma → bildirim planla
+                    // Alt bardaki tarot ikonu 24 saat sonuç sayfasına gitsin (tarot-nav.js)
+                    try { localStorage.setItem('mistix_tarot_until', String(Date.now() + 24 * 60 * 60 * 1000)); } catch (e) {}
                 }
 
                 // 6. Yönlendir
