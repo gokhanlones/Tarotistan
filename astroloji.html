@@ -7,8 +7,8 @@
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
     <script src="user-cache.js?v=20261206b"></script>
-    <script src="birth-sheet.js?v=20261206b" data-require-complete></script>
-    <script src="partner-sheet.js?v=20261206"></script>
+    <script src="birth-sheet.js?v=20261206c" data-require-complete></script>
+    <script src="partner-sheet.js?v=20261206b"></script>
     <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -94,6 +94,12 @@
             font-size: 0.9rem; color: #54595d; text-align: center; padding: 40px 0;
         }
         .group-empty.hidden { display: none; }
+        /* Doğum haritası yorumunda Gezegenler / Açılar ara başlıkları */
+        .reading-heading {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.8rem; font-weight: 600; color: #202122; margin-top: 22px; padding-bottom: 4px;
+        }
+        .reading-heading:first-child { margin-top: 12px; }
         .reading-row {
             width: 100%; background: none; border: none; border-bottom: 1px solid #eaecf0;
             display: flex; align-items: center; justify-content: center; gap: 70px;
@@ -560,7 +566,10 @@
                     body: parts.map(x => (parts.length > 1 && x.title ? x.title + '\n' : '') + x.body).join('\n\n')
                 };
             });
-            return merged.concat(aspects, other);
+            const out = [];
+            if (merged.length) out.push({ heading: 'Gezegenler' }, ...merged);
+            if (aspects.length) out.push({ heading: 'Açılar' }, ...aspects);
+            return out.concat(other);
         }
         function renderNatalReading(reading) {
             const r = reading && Array.isArray(reading.sections)
@@ -572,10 +581,17 @@
             const list = document.getElementById(listId);
             list.innerHTML = '';
             const sections = reading && Array.isArray(reading.sections)
-                ? reading.sections.filter(sec => typeof sec.body === 'string' && cleanReadingText(sec.body) && !sec.body.includes('[object Object]'))
+                ? reading.sections.filter(sec => sec.heading || (typeof sec.body === 'string' && cleanReadingText(sec.body) && !sec.body.includes('[object Object]')))
                 : [];
-            if (!sections.length || !isCurrent(reading)) { box.classList.add('hidden'); return; }
+            if (!sections.some(sec => !sec.heading) || !isCurrent(reading)) { box.classList.add('hidden'); return; }
             sections.forEach(sec => {
+                if (sec.heading) {
+                    const h = document.createElement('div');
+                    h.className = 'reading-heading';
+                    h.textContent = sec.heading;
+                    list.appendChild(h);
+                    return;
+                }
                 const row = document.createElement('button');
                 row.type = 'button';
                 row.className = 'reading-row';
@@ -733,7 +749,7 @@
             const syn = userData.synastry && userData.synastry[p.id];
             const info = document.createElement('div');
             info.className = 'syn-info';
-            info.textContent = (p.relation === 'friendship' ? 'Arkadaş' : 'Sevgili') + ' · ' +
+            info.textContent = mistixPartnerLabel(p) + ' · ' +
                 String(p.day).padStart(2, '0') + '.' + String(p.month).padStart(2, '0') + '.' + p.year + ' ' +
                 String(p.hour).padStart(2, '0') + ':' + String(p.minute).padStart(2, '0') + ' · ' + String(p.place || '').split(',')[0];
             body.appendChild(info);

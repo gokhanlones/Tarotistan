@@ -745,6 +745,14 @@ function pickBlock(obj, pol, depth) {
     for (const k of keys) { const r = pickBlock(obj[k], pol, (depth || 0) + 1); if (r) return r; }
     return null;
 }
+// Uyum kişisinin tanımı serbest metin (ör. "Sevgilim", "Annem"). Site yalnızca
+// romantic / friendship ayırıyor: sevgili/eş gibi tanımlar romantik, diğerleri arkadaşlık.
+const ROMANTIC_RE = /sevgil|(^|\s)eş(im)?(\s|$)|karım|kocam|nişanl|flört|flort|aşk|partner|hayat arkada|sözlü|yarim|yârim|darling|lover|wife|husband|boyfriend|girlfriend/i;
+function synContext(p) {
+    if (p.label) return ROMANTIC_RE.test(p.label) ? 'romantic' : 'friendship';
+    return p.relation === 'friendship' ? 'friendship' : 'romantic';
+}
+
 async function processSynastry() {
     if (!GEMINI_KEY) { console.log('Gemini anahtarı yok, uyum atlandı.'); return; }
     const snap = await db.collection('users').where('synastryPending', '==', true).get();
@@ -763,7 +771,7 @@ async function processSynastry() {
             const attempt = (tries.rev === p.rev ? tries.count : 0) + 1;
             await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
             try {
-                const ctx = p.relation === 'friendship' ? 'friendship' : 'romantic';
+                const ctx = synContext(p);
                 const data = await callApi('/api/v2/western/synastrycards?relationship_context=' + ctx, {
                     person_a: synPerson(u.birthInfo), person_b: synPerson(p),
                     settings: { zodiac: 'tropical', house_system: 'placidus', aspect_set: 'major' }

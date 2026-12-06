@@ -7,7 +7,7 @@
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
     <script src="user-cache.js?v=20261206b"></script>
-    <script src="birth-sheet.js?v=20261206b" data-require-complete></script>
+    <script src="birth-sheet.js?v=20261206c" data-require-complete></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -57,10 +57,13 @@
             overflow-y: auto; padding: 8px 16px 24px;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
         }
-        .num-title { font-size: 0.8rem; color: #54595d; padding-bottom: 6px; border-bottom: 1px solid #a2a9b1; margin-top: 8px; }
-        .num-name { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 4px;
-            font-size: 0.85rem; color: #202122; }
-        .num-name button { background: none; border: none; color: #54595d; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+        .num-title { font-size: 0.8rem; color: #54595d; margin-top: 8px; }
+        /* Kişi adı: astroloji sayfasındaki Uyum isimleriyle aynı görünüm */
+        .num-name { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+        .partner-chip { padding: 8px 14px; border: 1px solid #a2a9b1; border-radius: 18px; background: #fff; color: #202122;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.85rem;
+            cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .partner-chip.on { background: #000; color: #fff; border-color: #000; }
         .num-cycle { font-size: 0.8rem; color: #54595d; text-align: center; margin: 14px 0 12px; }
         .num-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
         .num-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -163,7 +166,7 @@
 
     <div class="num-page">
         <div class="num-title">Numeroloji</div>
-        <div class="num-name hidden" id="numName"><span></span><button type="button" id="numEditBtn">Düzenle</button></div>
+        <div class="num-name hidden" id="numName"><button type="button" class="partner-chip on"></button></div>
         <div id="numBody"><div class="num-note">Yükleniyor…</div></div>
     </div>
 
@@ -248,12 +251,12 @@
             if (!n || !n.birth) {
                 nameRow.classList.add('hidden');
                 body.innerHTML = '<div class="num-note">Numeroloji, doğum tarihin ve doğduğunda verilen tam adınla hesaplanır.</div>' +
-                    '<button type="button" class="num-btn" id="numAddBtn">Doğum Adını Gir</button>';
-                document.getElementById('numAddBtn').addEventListener('click', openNameSheet);
+                    '<button type="button" class="num-btn" id="numAddBtn">Ad Soyadını Gir</button>';
+                document.getElementById('numAddBtn').addEventListener('click', () => openBirthSheet());
                 return;
             }
             nameRow.classList.remove('hidden');
-            nameRow.querySelector('span').textContent = n.birth;
+            nameRow.querySelector('.partner-chip').textContent = n.birth;
             if (waiting()) {
                 body.innerHTML = '<div class="num-note">Numerolojin hesaplanıyor. Birazdan tekrar bak.</div>';
                 return;
@@ -306,56 +309,16 @@
             readingSheet.setAttribute('aria-hidden', 'true');
         });
 
-        // Doğum adı: Doğum Bilgileri ile aynı alttan açılan sayfa (birth-sheet.js stilleri)
-        let nameSheet = null;
-        function openNameSheet() {
-            if (!nameSheet) {
-                const overlay = document.createElement('div');
-                overlay.className = 'birth-sheet-overlay';
-                const sheet = document.createElement('div');
-                sheet.className = 'birth-sheet';
-                sheet.innerHTML = `
-                    <div class="birth-sheet-head">
-                        <div class="birth-sheet-title">Doğum Adı</div>
-                        <button class="birth-sheet-close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-                    </div>
-                    <div class="birth-sheet-field">
-                        <div class="birth-sheet-label">Doğumda verilen tam ad soyad</div>
-                        <input class="birth-sheet-input" id="nsName" type="text" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="Ad İkinci Ad Soyad">
-                    </div>
-                    <button class="birth-sheet-save" id="nsSave">Kaydet</button>
-                    <div class="birth-sheet-msg" id="nsMsg"></div>`;
-                document.body.append(overlay, sheet);
-                const close = () => { overlay.classList.remove('active'); sheet.classList.remove('active'); };
-                overlay.addEventListener('click', close);
-                sheet.querySelector('.birth-sheet-close').addEventListener('click', close);
-                sheet.querySelector('#nsSave').addEventListener('click', async () => {
-                    const name = sheet.querySelector('#nsName').value.trim().replace(/\s+/g, ' ');
-                    const msg = sheet.querySelector('#nsMsg');
-                    if (name.split(' ').length < 2) { msg.textContent = 'Lütfen ad ve soyadını birlikte yazın.'; msg.className = 'birth-sheet-msg error'; return; }
-                    const entry = { birth: name, rev: Date.now() };
-                    userData.numerologyName = entry;
-                    userData.numerologyPending = true;
-                    if (window.mistixUserCacheUpdate) mistixUserCacheUpdate(currentUid, userData);
-                    close();
-                    render();
-                    try {
-                        await firebase.firestore().collection('users').doc(currentUid).update({ numerologyName: entry, numerologyPending: true });
-                    } catch (e) {
-                        console.error('Ad kaydedilemedi:', e);
-                        document.getElementById('numBody').insertAdjacentHTML('afterbegin', '<div class="num-note">Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.</div>');
-                    }
-                });
-                nameSheet = { overlay, sheet };
+        // Ad soyad Doğum Bilgileri sayfasında (birth-sheet.js) girilir; kaydedilince
+        // numerologyName de yazılır. Kaydedilince sayfa yerinde güncellenir.
+        document.addEventListener('birthinfo-saved', e => {
+            const d = e.detail || {};
+            if (d.name && d.numRev) {
+                userData.numerologyName = { birth: d.name, rev: d.numRev };
+                userData.numerologyPending = true;
             }
-            const n = userData.numerologyName;
-            nameSheet.sheet.querySelector('#nsName').value = n && n.birth ? n.birth : '';
-            nameSheet.sheet.querySelector('#nsMsg').textContent = '';
-            void nameSheet.sheet.offsetWidth;
-            nameSheet.overlay.classList.add('active');
-            nameSheet.sheet.classList.add('active');
-        }
-        document.getElementById('numEditBtn').addEventListener('click', openNameSheet);
+            render();
+        });
 
         firebase.auth().onAuthStateChanged(async function(user) {
             if (!user) { window.location.href = 'auth.html'; return; }
