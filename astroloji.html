@@ -6,8 +6,9 @@
     <title>MISTI'X</title>
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
-    <script src="user-cache.js?v=20261206"></script>
-    <script src="birth-sheet.js?v=20261206" data-require-complete></script>
+    <script src="user-cache.js?v=20261206b"></script>
+    <script src="birth-sheet.js?v=20261206b" data-require-complete></script>
+    <script src="partner-sheet.js?v=20261206"></script>
     <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -235,6 +236,37 @@
             border-radius: 50%;
         }
         .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
+        /* Uyum: üst barda kişi ekleme butonu (sağda aynı genişlikte boşluk: başlık ortada kalsın) */
+        .add-btn { width: 40px; height: 40px; background: none; border: none; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; color: #000; }
+        .add-btn svg { width: 24px; height: 24px; }
+        .topbar-spacer { width: 40px; flex-shrink: 0; }
+
+        /* Uyum alanı */
+        .partner-chips { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+        .partner-chip { padding: 8px 14px; border: 1px solid #a2a9b1; border-radius: 18px; background: #fff; color: #202122;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.85rem;
+            cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .partner-chip.on { background: #000; color: #fff; border-color: #000; }
+        .syn-note { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.9rem; color: #54595d; text-align: center; padding: 32px 0; line-height: 1.5; }
+        .syn-info { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.75rem; color: #54595d; margin-top: 14px; }
+        .syn-head { text-align: center; padding: 22px 0 10px; }
+        .syn-score { font-family: Georgia, 'Times New Roman', serif; font-size: 2.6rem; color: #000; line-height: 1; }
+        .syn-score small { font-size: 0.9rem; color: #54595d; }
+        .syn-arch { font-family: Georgia, 'Times New Roman', serif; font-size: 1.1rem; color: #000; margin-top: 10px; }
+        .syn-arch-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.88rem; color: #54595d; margin-top: 6px; line-height: 1.45; }
+        .syn-domains { display: grid; grid-template-columns: auto 1fr auto; gap: 9px 10px; align-items: center; margin: 14px 0 6px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.82rem; color: #202122; }
+        .syn-bar { height: 4px; background: #eaecf0; border-radius: 2px; overflow: hidden; }
+        .syn-bar i { display: block; height: 100%; background: #000; }
+        .syn-domains .n { color: #54595d; font-size: 0.78rem; min-width: 22px; text-align: right; }
+        .syn-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.92rem; color: #202122; line-height: 1.6; margin-top: 14px; }
+        .syn-text b { display: block; font-size: 0.75rem; font-weight: 400; color: #54595d; margin-bottom: 2px; }
+        .syn-aspects { margin-top: 18px; border-top: 1px solid #a2a9b1; }
     </style>
 </head>
 <body>
@@ -246,7 +278,11 @@
         <button class="hamburger-btn" id="menuBtn" aria-label="Menü">
             <span></span><span></span><span></span>
         </button>
+        <button class="add-btn" id="addPartnerBtn" aria-label="Kişi ekle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
         <div class="topbar-title">MISTI'X</div>
+        <div class="topbar-spacer" aria-hidden="true"></div>
         <div class="topbar-icon hidden" id="topbarIcon" aria-hidden="true"></div>
     </div>
 
@@ -267,6 +303,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
                 <span>Günlük Harita Yorumu</span>
             </button>
+            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="synastryList">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>
+                <span>Uyum</span>
+            </button>
         </div>
         <div class="group-empty hidden" id="groupEmpty">Bu bölüm henüz hazır değil. Birazdan tekrar bak.</div>
         <div class="reading-list hidden" id="profectionList">
@@ -278,6 +318,10 @@
         </div>
         <div class="reading-list hidden tab-off" id="readingList">
             <div id="readingRows"></div>
+        </div>
+        <div class="reading-list tab-off" id="synastryList">
+            <div class="partner-chips" id="partnerChips"></div>
+            <div id="synastryBody"></div>
         </div>
     </div>
 
@@ -347,6 +391,7 @@
         firebase.auth().onAuthStateChanged(function(user) {
             if (!user) { window.location.href = 'auth.html'; return; }
             document.getElementById('authCheck').classList.add('hidden');
+            currentUid = user.uid;
             showChart(user.uid);
         });
 
@@ -607,6 +652,179 @@
         }
         groupTabs.forEach(b => b.addEventListener('click', () => showGroup(b.dataset.target)));
 
+        // ─── Uyum (sinastri) ─────────────────────────────────────────────────
+        // Kişiler users/{uid}.partners.{id}'de, sonuçlar users/{uid}.synastry.{id}'de.
+        // scripts/fetch-natal.js bekleyenleri (synastryPending) FreeAstroAPI uyum
+        // kartlarıyla hesaplar ve Türkçeye çevirir; rev eşleşmiyorsa sonuç bekleniyor.
+        let currentUid = null, userData = {}, selectedPartner = null;
+        const DOMAIN_TR = {
+            romance: 'Romantizm', communication: 'İletişim', stability: 'İstikrar', intimacy: 'Yakınlık',
+            growth: 'Gelişim', tension: 'Gerilim', social_chemistry: 'Sosyal Uyum', reliability: 'Güvenilirlik',
+            emotional_boundaries: 'Duygusal Sınırlar', shared_growth: 'Birlikte Gelişim'
+        };
+        function partnerList() {
+            return Object.entries(userData.partners || {}).map(([id, p]) => Object.assign({ id }, p))
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        }
+        function userRef() { return firebase.firestore().collection('users').doc(currentUid); }
+        function persistLocal() { if (window.mistixUserCacheUpdate) mistixUserCacheUpdate(currentUid, userData); }
+
+        // Uzun basınca Düzenle/Sil; kısa dokununca kişi seçilir
+        function addLongPress(el, onLong) {
+            let timer = null, fired = false;
+            const cancel = () => { clearTimeout(timer); timer = null; };
+            el.addEventListener('pointerdown', () => { fired = false; cancel(); timer = setTimeout(() => { fired = true; onLong(); }, 550); });
+            ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => el.addEventListener(ev, e => {
+                if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return;
+                cancel();
+            }));
+            el.addEventListener('contextmenu', e => e.preventDefault());
+            el.addEventListener('click', e => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
+        }
+
+        function renderSynastry() {
+            const chips = document.getElementById('partnerChips');
+            const body = document.getElementById('synastryBody');
+            const list = partnerList();
+            chips.innerHTML = '';
+            body.innerHTML = '';
+            if (!list.length) {
+                body.innerHTML = '<div class="syn-note">Henüz kimseyi eklemedin.<br>Üstteki + ile uyumuna bakmak istediğin kişiyi ekleyebilirsin.</div>';
+                return;
+            }
+            if (!list.some(p => p.id === selectedPartner)) selectedPartner = list[list.length - 1].id;
+            list.forEach(p => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'partner-chip' + (p.id === selectedPartner ? ' on' : '');
+                chip.textContent = p.name;
+                chip.addEventListener('click', () => { selectedPartner = p.id; renderSynastry(); });
+                addLongPress(chip, () => openPartnerActions(p, { onEdit: () => editPartner(p), onDelete: () => deletePartner(p) }));
+                chips.appendChild(chip);
+            });
+            const p = list.find(x => x.id === selectedPartner);
+            const syn = userData.synastry && userData.synastry[p.id];
+            const info = document.createElement('div');
+            info.className = 'syn-info';
+            info.textContent = (p.relation === 'friendship' ? 'Arkadaş' : 'Sevgili') + ' · ' +
+                String(p.day).padStart(2, '0') + '.' + String(p.month).padStart(2, '0') + '.' + p.year + ' ' +
+                String(p.hour).padStart(2, '0') + ':' + String(p.minute).padStart(2, '0') + ' · ' + String(p.place || '').split(',')[0];
+            body.appendChild(info);
+            if (!syn || syn.rev !== p.rev) {
+                body.insertAdjacentHTML('beforeend', '<div class="syn-note">Uyumunuz hesaplanıyor. Birazdan tekrar bak.</div>');
+                return;
+            }
+            if (syn.error) {
+                body.insertAdjacentHTML('beforeend', '<div class="syn-note">Uyum hesaplanamadı. Bilgileri kontrol edip tekrar kaydetmeyi deneyebilirsin.</div>');
+                return;
+            }
+            const head = document.createElement('div');
+            head.className = 'syn-head';
+            head.innerHTML = '<div class="syn-score"></div><div class="syn-arch"></div><div class="syn-arch-text"></div>';
+            head.querySelector('.syn-score').innerHTML = (syn.overall != null ? Math.round(syn.overall) : '–') + '<small> / 100</small>';
+            head.querySelector('.syn-arch').textContent = syn.archetype || '';
+            head.querySelector('.syn-arch-text').textContent = syn.archetypeText || '';
+            body.appendChild(head);
+            const doms = Object.entries(syn.scores || {}).filter(([k, v]) => DOMAIN_TR[k] && typeof v === 'number');
+            if (doms.length) {
+                const grid = document.createElement('div');
+                grid.className = 'syn-domains';
+                doms.forEach(([k, v]) => {
+                    const n = Math.max(0, Math.min(100, Math.round(v)));
+                    grid.insertAdjacentHTML('beforeend', '<span>' + DOMAIN_TR[k] + '</span><span class="syn-bar"><i style="width:' + n + '%"></i></span><span class="n">' + n + '</span>');
+                });
+                body.appendChild(grid);
+            }
+            [['İlişkinin tonu', syn.tone], ['Temel dinamik', syn.core], ['Dikkat', syn.watch], ['', syn.narrative]].forEach(([label, text]) => {
+                if (!text) return;
+                const d = document.createElement('div');
+                d.className = 'syn-text';
+                if (label) { const b = document.createElement('b'); b.textContent = label; d.appendChild(b); }
+                d.appendChild(document.createTextNode(text));
+                body.appendChild(d);
+            });
+            const asp = (syn.aspects || []).filter(x => x.title || x.text);
+            if (asp.length) {
+                const box = document.createElement('div');
+                box.className = 'syn-aspects';
+                const first = String(p.name).split(' ')[0];
+                asp.forEach(x => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'reading-row';
+                    const pol = x.polarity === 'challenging' ? 'Zorlayıcı' : x.polarity === 'supportive' ? 'Uyumlu' : '';
+                    if (ASTRO_ICON_PATHS[x.a] && ASTRO_ICON_PATHS[x.b] && ASPECT_ICON_PATHS[x.type]) {
+                        row.innerHTML = iconCol(astroSvg(ASTRO_ICON_PATHS[x.a], '', x.a), 'Sen') +
+                            iconCol(astroSvg(ASPECT_ICON_PATHS[x.type], 'aspect', x.type), pol) +
+                            iconCol(astroSvg(ASTRO_ICON_PATHS[x.b], '', x.b), '');
+                        row.lastElementChild.querySelector('.deg').textContent = first;
+                    } else { row.classList.add('text'); row.textContent = x.title || 'Yorum'; }
+                    const sec = { title: x.title, body: [x.short, x.text].filter(Boolean).join('\n\n'),
+                        aspect: ASTRO_ICON_PATHS[x.a] && ASTRO_ICON_PATHS[x.b] && ASPECT_ICON_PATHS[x.type] ? { a: x.a, b: x.b, type: x.type } : null };
+                    row.addEventListener('click', () => openReading(sec));
+                    box.appendChild(row);
+                });
+                body.appendChild(box);
+            }
+        }
+
+        async function savePartner(id, p, isNew) {
+            const rev = Date.now();
+            const entry = Object.assign({}, p, { rev, createdAt: isNew ? rev : ((userData.partners || {})[id] || {}).createdAt || rev });
+            userData.partners = Object.assign({}, userData.partners, { [id]: entry });
+            if (userData.synastry) { userData.synastry = Object.assign({}, userData.synastry); delete userData.synastry[id]; }
+            userData.synastryPending = true;
+            persistLocal();
+            await userRef().update({
+                ['partners.' + id]: entry,
+                ['synastry.' + id]: firebase.firestore.FieldValue.delete(),
+                synastryPending: true
+            });
+        }
+        document.getElementById('addPartnerBtn').addEventListener('click', () => {
+            if (!currentUid) return;
+            if (partnerList().length >= 10) { alertNote('En fazla 10 kişi ekleyebilirsin.'); return; }
+            openPartnerSheet(null, async p => {
+                const id = 'p' + Date.now().toString(36);
+                const saving = savePartner(id, p, true).catch(e => { console.error('Kişi kaydedilemedi:', e); return e; });
+                await showRewardedAd();
+                const err = await saving;
+                selectedPartner = id;
+                renderSynastry();
+                showGroup('synastryList');
+                if (err instanceof Error) alertNote('Kişi kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.');
+                document.getElementById('groupTabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+        function editPartner(p) {
+            openPartnerSheet(p, async np => {
+                selectedPartner = p.id;
+                try { await savePartner(p.id, np, false); } catch (e) { console.error(e); alertNote('Kaydedilemedi. Tekrar dene.'); }
+                renderSynastry();
+            });
+        }
+        async function deletePartner(p) {
+            userData.partners = Object.assign({}, userData.partners); delete userData.partners[p.id];
+            if (userData.synastry) { userData.synastry = Object.assign({}, userData.synastry); delete userData.synastry[p.id]; }
+            persistLocal();
+            renderSynastry();
+            try {
+                await userRef().update({
+                    ['partners.' + p.id]: firebase.firestore.FieldValue.delete(),
+                    ['synastry.' + p.id]: firebase.firestore.FieldValue.delete()
+                });
+            } catch (e) { console.error(e); alertNote('Silinemedi. Tekrar dene.'); }
+        }
+        // Kısa bilgi notu: Uyum alanının altında birkaç saniye görünür
+        function alertNote(text) {
+            const body = document.getElementById('synastryBody');
+            const n = document.createElement('div');
+            n.className = 'syn-note';
+            n.textContent = text;
+            body.prepend(n);
+            setTimeout(() => n.remove(), 4000);
+        }
+
         async function showChart(uid) {
             const status = document.getElementById('chartStatus');
             try {
@@ -614,6 +832,8 @@
                 renderProfection(data.profection);
                 renderNatalReading(data.natalReading);
                 renderDailyReading(data.dailyReading);
+                userData = data;
+                renderSynastry();
                 updateGroupEmpty();
                 if (!data.natalChartSvg) {
                     status.textContent = 'Haritan hazırlanıyor…';
