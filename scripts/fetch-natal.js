@@ -615,6 +615,51 @@ async function processProfections() {
 // /api/v3/horoscope/weekly/personal → tema + özet Türkçeye çevrilir,
 // users/{uid}.weeklyReading'e yazılır (üzerine, birikmez).
 const MAX_WEEKLY_PER_RUN = 10;
+const WEEKLY_V = 2; // 2: düz çeviri yerine okunur Türkçe yorum
+
+// API metninde &#39; gibi HTML karakter kodları geliyor
+function decodeEntities(str) {
+    return String(str || '')
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+        .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+        .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+// API'nin haftalık metni teknik ve tekrarlı (pencere sayıları, puanlar, aynı açı iki kez).
+// Gemini bunu aynı anlamı koruyarak okunur bir Türkçe yoruma dönüştürür.
+async function rewriteWeekly(theme, text, insights) {
+    const src = { theme: decodeEntities(theme), text: decodeEntities(text), notes: insights.map(decodeEntities) };
+    const prompt = 'Aşağıdaki JSON, bir astroloji servisinin bir kişi için ürettiği haftalık kişisel yorumdur (İngilizce, teknik ve tekrarlı). ' +
+        'Bunu o kişiye hitap eden (sen diliyle), doğal, sıcak ve akıcı bir Türkçe haftalık yorum olarak yeniden yaz. Kurallar:\n' +
+        '- Anlamı koru, uydurma bilgi ekleme.\n' +
+        '- Puanları, sayıları, "pencere", "zaman çizelgesi", "destekleyici/baskılı pencere" gibi teknik ifadeleri kullanma.\n' +
+        '- Aynı açı birden fazla geçiyorsa bir kez an (Lilith ve Gerçek Lilith aynı noktadır, tek "Lilith" de). Tarih aralığını yazma.\n' +
+        '- Gezegen ve açı adlarını Türkçe yaz (Venus=Venüs, Mercury=Merkür, Moon=Ay, opposition=karşıt açı, square=kare açı, trine=üçgen açı, conjunction=kavuşum, sextile=altmışlık açı, natal=doğum).\n' +
+        '- Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü) mutlaka doğru kullan; başka dilden karakter kullanma.\n' +
+        '- "theme": 1-3 kelimelik Türkçe hafta teması. "text": 3-5 cümlelik tek paragraf.\n' +
+        'Yalnızca şu JSON nesnesini döndür: {"theme": "...", "text": "..."}\n\n' + JSON.stringify(src);
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+                method: 'POST',
+                headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    generationConfig: { temperature: 0.5, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
+                })
+            });
+            const data = await res.json();
+            if (data.error) throw new Error('Gemini: ' + JSON.stringify(data.error).slice(0, 300));
+            let out = parseLooseJson(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+            if (Array.isArray(out)) out = out[0] || {};
+            const t = cleanTr(decodeEntities(textOf(out.text)));
+            if (!t) throw new Error('Gemini boş haftalık yorum döndü');
+            return { theme: cleanTr(decodeEntities(textOf(out.theme))), text: t };
+        } catch (e) { lastErr = e; console.log('Haftalık yorum yeniden yazılamadı, tekrar deneniyor:', e.message); }
+    }
+    throw lastErr;
+}
 function weekStartLocal() {
     const today = todayLocal();
     const d = new Date(today + 'T00:00:00Z');
@@ -631,7 +676,7 @@ async function processWeeklyReadings() {
         const key = inputKey(u.birthInfo) + '|' + week;
         const a = u.weeklyReadingAttempts;
         if (a && a.key === key && a.count >= 2) return false; // kota için haftada en fazla 2 deneme
-        return !u.weeklyReading || u.weeklyReading.key !== key;
+        return !u.weeklyReading || u.weeklyReading.key !== key || (u.weeklyReading.v || 1) < WEEKLY_V;
     }).slice(0, MAX_WEEKLY_PER_RUN);
     if (!due.length) { console.log('Haftalık yorumu bekleyen kullanıcı yok.'); return; }
 
@@ -654,17 +699,12 @@ async function processWeeklyReadings() {
             const c = d.content || {};
             const text = textOf(c.text || c.weekly_summary);
             if (!text) throw new Error('Haftalık yanıtta metin yok: ' + JSON.stringify(data).slice(0, 200));
-            const items = [{ title: textOf(c.theme) || 'Hafta', body: text }];
-            (Array.isArray(c.supporting_insights) ? c.supporting_insights : []).map(textOf).filter(Boolean)
-                .forEach(x => items.push({ title: '', body: x }));
-            const tr = (await translateWithGemini(items, 'bir kişinin bu haftaki kişisel astroloji yorumudur'))
-                .sort((x, y) => x.i - y.i);
-            const main = tr.find(x => x.i === 0) || tr[0];
+            const insights = (Array.isArray(c.supporting_insights) ? c.supporting_insights : []).map(textOf).filter(Boolean);
+            const w = await rewriteWeekly(textOf(c.theme), text, insights);
             await doc.ref.update({
                 weeklyReading: {
-                    key, week, start: (d.period && d.period.start) || week, end: (d.period && d.period.end) || '',
-                    theme: main.title, text: main.body,
-                    insights: tr.filter(x => x !== main).map(x => x.body),
+                    key, v: WEEKLY_V, week, start: (d.period && d.period.start) || week, end: (d.period && d.period.end) || '',
+                    theme: w.theme, text: w.text,
                     scores: d.scores || null,
                     source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp()
                 },
