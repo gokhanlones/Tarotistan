@@ -467,6 +467,7 @@
         }
         // Doğum haritası yorumunda gezegen maddeleri: tek ikon + burçtaki yeri
         function rowHtml(sec) {
+            if (sec.iconsHtml) return sec.iconsHtml;
             const icons = aspectRowHtml(sec);
             if (icons) return icons;
             if (sec.planet && ASTRO_ICON_PATHS[sec.planet]) {
@@ -659,6 +660,27 @@
             growth: 'Gelişim', tension: 'Gerilim', social_chemistry: 'Sosyal Uyum', reliability: 'Güvenilirlik',
             emotional_boundaries: 'Duygusal Sınırlar', shared_growth: 'Birlikte Gelişim'
         };
+        const DOMAIN_ORDER = ['romance', 'social_chemistry', 'communication', 'stability', 'reliability', 'intimacy',
+            'emotional_boundaries', 'growth', 'shared_growth', 'tension'];
+        // Gezegen dışındaki noktalar (Yükselen, MC, düğüm...) kısa yazıyla gösterilir
+        const POINT_ABBR = { asc: 'AC', ascendant: 'AC', mc: 'MC', midheaven: 'MC', dsc: 'DC', desc: 'DC', descendant: 'DC',
+            ic: 'IC', imum_coeli: 'IC', vertex: 'Vx', part_of_fortune: 'PF', fortune: 'PF', south_node: 'GD' };
+        const NODE_KEYS = ['node', 'mean_node', 'true_node', 'north_node'];
+        function textSvg(txt, label) {
+            return '<svg viewBox="0 0 24 24" role="img" aria-label="' + label + '"><text x="12" y="16.5" text-anchor="middle" ' +
+                'font-family="Georgia, serif" font-size="11" fill="currentColor">' + txt + '</text></svg>';
+        }
+        function pointIcon(k) {
+            if (NODE_KEYS.includes(k)) k = 'true_node';
+            if (ASTRO_ICON_PATHS[k]) return astroSvg(ASTRO_ICON_PATHS[k], '', k);
+            if (!k) return null;
+            return textSvg(POINT_ABBR[k] || k.replace(/[^a-z]/g, '').slice(0, 2).toUpperCase(), k);
+        }
+        function aspectIcon(t) {
+            if (ASPECT_ICON_PATHS[t]) return astroSvg(ASPECT_ICON_PATHS[t], 'aspect', t);
+            if (t === 'quincunx') return astroSvg('<path d="M6 5l6 7 6-7M12 12v8"/>', 'aspect', t);
+            return null;
+        }
         function partnerList() {
             return Object.entries(userData.partners || {}).map(([id, p]) => Object.assign({ id }, p))
                 .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -725,7 +747,8 @@
             head.querySelector('.syn-arch').textContent = syn.archetype || '';
             head.querySelector('.syn-arch-text').textContent = syn.archetypeText || '';
             body.appendChild(head);
-            const doms = Object.entries(syn.scores || {}).filter(([k, v]) => DOMAIN_TR[k] && typeof v === 'number');
+            const sc = syn.scores || {};
+            const doms = DOMAIN_ORDER.filter(k => typeof sc[k] === 'number').map(k => [k, sc[k]]);
             if (doms.length) {
                 const grid = document.createElement('div');
                 grid.className = 'syn-domains';
@@ -752,15 +775,15 @@
                     const row = document.createElement('button');
                     row.type = 'button';
                     row.className = 'reading-row';
-                    const pol = x.polarity === 'challenging' ? 'Zorlayıcı' : x.polarity === 'supportive' ? 'Uyumlu' : '';
-                    if (ASTRO_ICON_PATHS[x.a] && ASTRO_ICON_PATHS[x.b] && ASPECT_ICON_PATHS[x.type]) {
-                        row.innerHTML = iconCol(astroSvg(ASTRO_ICON_PATHS[x.a], '', x.a), 'Sen') +
-                            iconCol(astroSvg(ASPECT_ICON_PATHS[x.type], 'aspect', x.type), pol) +
-                            iconCol(astroSvg(ASTRO_ICON_PATHS[x.b], '', x.b), '');
+                    const pol = x.polarity === 'challenging' ? 'Zorlayıcı' : x.polarity === 'supportive' ? 'Uyumlu' : x.polarity ? 'Karışık' : '';
+                    const ia = pointIcon(x.a), ib = pointIcon(x.b), it = aspectIcon(x.type);
+                    let iconsHtml = null;
+                    if (ia && ib && it) {
+                        row.innerHTML = iconCol(ia, 'Sen') + iconCol(it, pol) + iconCol(ib, '');
                         row.lastElementChild.querySelector('.deg').textContent = first;
+                        iconsHtml = ia + it + ib;
                     } else { row.classList.add('text'); row.textContent = x.title || 'Yorum'; }
-                    const sec = { title: x.title, body: [x.short, x.text].filter(Boolean).join('\n\n'),
-                        aspect: ASTRO_ICON_PATHS[x.a] && ASTRO_ICON_PATHS[x.b] && ASPECT_ICON_PATHS[x.type] ? { a: x.a, b: x.b, type: x.type } : null };
+                    const sec = { title: x.title, body: [x.short, x.text].filter(Boolean).join('\n\n'), iconsHtml };
                     row.addEventListener('click', () => openReading(sec));
                     box.appendChild(row);
                 });
