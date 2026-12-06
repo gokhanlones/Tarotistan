@@ -819,6 +819,126 @@ async function processSynastry() {
     console.log(`Uyum yazıldı: ${done}`);
 }
 
+// ─── Numeroloji (FreeAstroAPI /api/v1/numerology/profile, Pisagor) ──────────
+// Kullanıcı numeroloji sayfasında doğum adını girer: users/{uid}.numerologyName
+// = {birth, rev}, numerologyPending = true. Sonuç users/{uid}.numerology =
+// {rev, month, items:[{key,label,value,title,text}]}. Kişisel yıl/ay değiştiği için
+// ayda bir yenilenir.
+const MAX_NUMEROLOGY_PER_RUN = 8;
+const NUM_KEYS = [
+    ['life_path', 'Yaşam Yolu'], ['expression', 'İfade'], ['soul_urge', 'Ruh Dürtüsü'],
+    ['personality', 'Kişilik'], ['birthday', 'Doğum Günü'], ['maturity', 'Olgunluk'],
+    ['personal_year', 'Kişisel Yıl'], ['personal_month', 'Kişisel Ay']
+];
+function monthLocal() { return todayLocal().slice(0, 7); }
+function translitTr(str) {
+    const map = { 'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U' };
+    return String(str).replace(/[çÇğĞıİöÖşŞüÜ]/g, c => map[c])
+        .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z\s'-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// Yanıtta anahtarı (ör. life_path) taşıyan ilk nesneyi derinlemesine arar.
+function findNode(obj, key, depth) {
+    if (!obj || typeof obj !== 'object' || (depth || 0) > 5) return null;
+    if (obj[key] != null) return obj[key];
+    for (const v of Object.values(obj)) {
+        const f = findNode(v, key, (depth || 0) + 1);
+        if (f != null) return f;
+    }
+    return null;
+}
+function numValue(n) {
+    if (n == null) return '';
+    if (typeof n === 'number' || typeof n === 'string') return String(n);
+    return String(n.value_display ?? n.display ?? n.value ?? n.number ?? n.reduced ?? '');
+}
+function numText(n, interp) {
+    const pick = o => {
+        if (!o || typeof o !== 'object') return typeof o === 'string' ? o.trim() : '';
+        for (const k of ['interpretation', 'interpretations', 'meaning', 'description', 'text', 'content', 'summary']) {
+            const t = textOf(o[k]);
+            if (t) return t;
+        }
+        return '';
+    };
+    let title = '';
+    if (n && typeof n === 'object') {
+        const it = n.interpretation;
+        if (it && typeof it === 'object') title = textOf(it.title) || textOf(it.headline) || textOf(it.keyword);
+        title = title || textOf(n.title) || textOf(n.keyword);
+    }
+    let text = pick(n);
+    if (!text && interp != null) text = typeof interp === 'string' ? interp.trim() : (pick(interp) || textOf(interp));
+    return { title, text };
+}
+
+async function processNumerology() {
+    if (!GEMINI_KEY) { console.log('Gemini anahtarı yok, numeroloji atlandı.'); return; }
+    const month = monthLocal();
+    const [pend, old] = await Promise.all([
+        db.collection('users').where('numerologyPending', '==', true).get(),
+        db.collection('users').where('numerology.month', '<', month).get()
+    ]);
+    const docs = new Map();
+    [...pend.docs, ...old.docs].forEach(d => docs.set(d.id, d));
+    if (!docs.size) { console.log('Numeroloji bekleyen kullanıcı yok.'); return; }
+    let done = 0, logged = false;
+    for (const doc of docs.values()) {
+        if (done >= MAX_NUMEROLOGY_PER_RUN) break;
+        const u = doc.data();
+        const n = u.numerologyName, b = u.birthInfo;
+        if (!n || !n.birth || !b || !b.year || !b.month || !b.day) continue;
+        const r = u.numerology || {};
+        if (r.rev === n.rev && r.month === month) { if (u.numerologyPending) await doc.ref.update({ numerologyPending: false }); continue; }
+        const tries = u.numerologyAttempts || {};
+        const attempt = (tries.rev === n.rev && tries.month === month ? tries.count : 0) + 1;
+        await new Promise(res => setTimeout(res, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const data = await callApi('/api/v1/numerology/profile', {
+                method: { system: 'pythagorean' },
+                subject: {
+                    birth_date: `${b.year}-${String(b.month).padStart(2, '0')}-${String(b.day).padStart(2, '0')}`,
+                    name: { birth: translitTr(n.birth), script: 'Latn' },
+                    tz_str: b.timezone || 'AUTO',
+                    locale: 'en'
+                },
+                date_context: { reference_date: todayLocal() },
+                include_interpretations: true
+            });
+            if (!logged) { console.log('Numeroloji yanıt örneği:', JSON.stringify(data).slice(0, 1500)); logged = true; }
+            const d = (data && data.data) || data || {};
+            const interps = d.interpretations || data.interpretations || {};
+            const items = [];
+            NUM_KEYS.forEach(([key, label]) => {
+                const node = findNode(d.core, key) ?? findNode(d.name_analysis, key) ?? findNode(d.cycles, key) ?? findNode(d, key);
+                const value = numValue(node);
+                if (!value) return;
+                const ip = Array.isArray(interps) ? interps.find(x => x && (x.key === key || x.id === key || x.type === key)) : findNode(interps, key);
+                const { title, text } = numText(node, ip);
+                items.push({ key, label, value, title, text });
+            });
+            if (!items.length) throw new Error('Numeroloji yanıtı boş: ' + JSON.stringify(data).slice(0, 300));
+            const toTr = items.map((x, i) => ({ x, i })).filter(({ x }) => x.text);
+            if (toTr.length) {
+                const tr = await translateWithGemini(toTr.map(({ x }) => ({ title: x.title || x.label, body: x.text })),
+                    'bir kişinin numeroloji (Pisagor sistemi) sayılarının yorumudur; "sen" diye hitap et');
+                tr.forEach(t => { const it = toTr[t.i] && items[toTr[t.i].i]; if (it) { it.title = it.title ? t.title : ''; it.text = t.body; } });
+            }
+            await doc.ref.update({
+                numerology: { rev: n.rev, month, items, updatedAt: FieldValue.serverTimestamp() },
+                numerologyPending: false, numerologyAttempts: FieldValue.delete()
+            });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            const upd = { numerologyAttempts: { rev: n.rev, month, count: attempt } };
+            if (attempt >= MAX_ATTEMPTS) { upd.numerology = { rev: n.rev, month, error: true }; upd.numerologyPending = false; }
+            await doc.ref.update(upd);
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Numeroloji yazıldı: ${done}`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -885,5 +1005,6 @@ async function processChartSvgs() {
     try { await processProfections(); } catch (e) { failed = true; console.error(e); }
     try { await processWeeklyReadings(); } catch (e) { failed = true; console.error(e); }
     try { await processSynastry(); } catch (e) { failed = true; console.error(e); }
+    try { await processNumerology(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
