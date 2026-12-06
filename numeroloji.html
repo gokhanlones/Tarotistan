@@ -7,7 +7,8 @@
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
     <script src="user-cache.js?v=20261206b"></script>
-    <script src="birth-sheet.js?v=20261206c" data-require-complete></script>
+    <script src="birth-sheet.js?v=20261206d" data-require-complete></script>
+    <script src="partner-sheet.js?v=20261206b"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -165,7 +166,6 @@
     </div>
 
     <div class="num-page">
-        <div class="num-title">Numeroloji</div>
         <div class="num-name hidden" id="numName"><button type="button" class="partner-chip on"></button></div>
         <div id="numBody"><div class="num-note">Yükleniyor…</div></div>
     </div>
@@ -308,6 +308,36 @@
             readingSheet.classList.remove('open');
             readingSheet.setAttribute('aria-hidden', 'true');
         });
+
+        // İsme uzun basınca Düzenle / Sil (astroloji sayfasındaki Uyum isimleri gibi)
+        function addLongPress(el, onLong) {
+            let timer = null;
+            const cancel = () => { clearTimeout(timer); timer = null; };
+            el.addEventListener('pointerdown', () => { cancel(); timer = setTimeout(onLong, 550); });
+            ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => el.addEventListener(ev, e => {
+                if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return;
+                cancel();
+            }));
+            el.addEventListener('contextmenu', e => e.preventDefault());
+        }
+        addLongPress(document.querySelector('#numName .partner-chip'), () => {
+            const n = userData.numerologyName;
+            if (!n || !n.birth) return;
+            openPartnerActions({ name: n.birth }, { onEdit: () => openBirthSheet(), onDelete: deleteName });
+        });
+        async function deleteName() {
+            delete userData.numerologyName;
+            delete userData.numerology;
+            if (userData.birthInfo) userData.birthInfo = Object.assign({}, userData.birthInfo, { name: null });
+            if (window.mistixUserCacheUpdate) mistixUserCacheUpdate(currentUid, userData);
+            render();
+            const del = firebase.firestore.FieldValue.delete();
+            try {
+                await firebase.firestore().collection('users').doc(currentUid).update({
+                    numerologyName: del, numerology: del, numerologyPending: false, 'birthInfo.name': del
+                });
+            } catch (e) { console.error('Silinemedi:', e); }
+        }
 
         // Ad soyad Doğum Bilgileri sayfasında (birth-sheet.js) girilir; kaydedilince
         // numerologyName de yazılır. Kaydedilince sayfa yerinde güncellenir.
