@@ -48,8 +48,6 @@
         /* Alttan açılan sayfalar parmakla aşağı çekilerek kapanır; X yerine tutamaç çizgisi */
         .birth-sheet::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px;
             background: #d5d5da; margin: -8px auto 14px; }
-        .birth-sheet-close, .reading-sheet-close { display: none !important; }
-        .reading-sheet-icons { padding-left: 0 !important; }
         .birth-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
         .birth-sheet-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 1px; color: #000; }
         .birth-sheet-close { width: 36px; height: 36px; margin-right: -8px; background: none; border: none; cursor: pointer;
