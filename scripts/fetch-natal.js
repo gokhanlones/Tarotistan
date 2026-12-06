@@ -791,7 +791,7 @@ async function processSynastry() {
                 add('', textOf(sum.narrative), t => { out.narrative = t.body; });
                 aspects.forEach((a, n) => {
                     const ak = parseSynKey(a.key) || {};
-                    out.aspects[n] = { a: ak.a || '', b: ak.b || '', type: ak.type || '', polarity: a.polarity, title: a.title, short: a.short, text: a.text };
+                    out.aspects[n] = { key: a.key || '', a: ak.a || '', b: ak.b || '', type: ak.type || '', polarity: a.polarity, title: a.title, short: a.short, text: a.text };
                     add(a.title, a.short || a.title, t => { out.aspects[n].title = t.title; out.aspects[n].short = a.short ? t.body : ''; });
                     if (a.text) add('', a.text, t => { out.aspects[n].text = t.body; });
                 });
