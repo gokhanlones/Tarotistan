@@ -236,11 +236,10 @@
             border-radius: 50%;
         }
         .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
-        /* Uyum: üst barda kişi ekleme butonu (sağda aynı genişlikte boşluk: başlık ortada kalsın) */
+        /* Uyum: üst barın sağında kişi ekleme butonu (soldaki menü butonuyla aynı genişlikte) */
         .add-btn { width: 40px; height: 40px; background: none; border: none; display: flex; align-items: center;
             justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; color: #000; }
         .add-btn svg { width: 24px; height: 24px; }
-        .topbar-spacer { width: 40px; flex-shrink: 0; }
 
         /* Uyum alanı */
         .partner-chips { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
@@ -278,12 +277,10 @@
         <button class="hamburger-btn" id="menuBtn" aria-label="Menü">
             <span></span><span></span><span></span>
         </button>
+        <div class="topbar-title">MISTI'X</div>
         <button class="add-btn" id="addPartnerBtn" aria-label="Kişi ekle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <div class="topbar-title">MISTI'X</div>
-        <div class="topbar-spacer" aria-hidden="true"></div>
-        <div class="topbar-icon hidden" id="topbarIcon" aria-hidden="true"></div>
     </div>
 
     <div class="chart-page">
