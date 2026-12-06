@@ -187,17 +187,17 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.75rem;
             color: #54595d;
-            margin-top: 14px;
-            padding-top: 6px;
-            border-top: 1px solid #eaecf0;
-            text-align: left;
+            text-align: right; white-space: nowrap;
         }
+        /* Başlık solda, tarih aynı satırda sağda */
+        .horoscope-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 12px; }
+        .horoscope-head .horoscope-title { margin: 0; }
         .horoscope-date.hidden, .horoscope-date:empty { display: none; }
 
         /* Haftalık kişisel yorum: burç yorumunun altında, aynı makale düzeninde */
         .weekly-area { padding: 4px 4px 12px; margin-top: 8px; text-align: left; }
         .weekly-area.hidden { display: none; }
-        .weekly-area .horoscope-title { margin-top: 0; padding-top: 10px; border-top: 1px solid #a2a9b1; }
+        .weekly-area .horoscope-head { margin-top: 0; padding-top: 10px; border-top: 1px solid #a2a9b1; }
         .weekly-theme {
             font-family: Georgia, 'Linux Libertine', 'Times New Roman', Times, serif;
             font-size: 1.05rem; color: #000; margin-bottom: 8px;
@@ -509,17 +509,21 @@
                     </div>
                 </div>
             </div>
-            <div class="horoscope-title" id="horoscopeTitle">Günlük Burç Yorumu</div>
+            <div class="horoscope-head">
+                <div class="horoscope-title" id="horoscopeTitle">Günlük Burç Yorumu</div>
+                <div class="horoscope-date hidden" id="horoscopeDate"></div>
+            </div>
             <div class="horoscope-desc" id="horoscopeDesc"></div>
-            <div class="horoscope-date hidden" id="horoscopeDate"></div>
         </div>
 
         <div class="weekly-area hidden" id="weeklyArea">
-            <div class="horoscope-title">Haftalık Kişisel Yorum</div>
+            <div class="horoscope-head">
+                <div class="horoscope-title">Haftalık Kişisel Yorum</div>
+                <div class="horoscope-date hidden" id="weeklyDate"></div>
+            </div>
             <div class="weekly-theme" id="weeklyTheme"></div>
             <div class="horoscope-desc" id="weeklyDesc"></div>
             <div class="weekly-scores" id="weeklyScores"></div>
-            <div class="horoscope-date hidden" id="weeklyDate"></div>
         </div>
     </div>
 
