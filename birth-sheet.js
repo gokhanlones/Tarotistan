@@ -45,6 +45,11 @@
             transform: translateY(calc(100% + 30px)); transition: transform 0.35s ease;
             font-family: 'Times New Roman', Times, serif; }
         .birth-sheet.active { transform: translateY(0); }
+        /* Alttan açılan sayfalar parmakla aşağı çekilerek kapanır; X yerine tutamaç çizgisi */
+        .birth-sheet::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px;
+            background: #d5d5da; margin: -8px auto 14px; }
+        .birth-sheet-close, .reading-sheet-close { display: none !important; }
+        .reading-sheet-icons { padding-left: 0 !important; }
         .birth-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
         .birth-sheet-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 1px; color: #000; }
         .birth-sheet-close { width: 36px; height: 36px; margin-right: -8px; background: none; border: none; cursor: pointer;
@@ -96,6 +101,10 @@
                 </button>
             </div>
             <div class="birth-sheet-field">
+                <div class="birth-sheet-label" data-l="name"></div>
+                <input class="birth-sheet-input" id="bsName" type="text" autocomplete="name" autocapitalize="words" maxlength="80">
+            </div>
+            <div class="birth-sheet-field">
                 <div class="birth-sheet-label" data-l="date"></div>
                 <div class="birth-sheet-row">
                     <input class="birth-sheet-input" id="bsDay"   type="number" inputmode="numeric" min="1" max="31">
@@ -118,6 +127,8 @@
             <div class="birth-sheet-msg" id="bsMsg"></div>`;
         const en = typeof getLang === 'function' && getLang() === 'en';
         sheet.querySelector('.birth-sheet-title').textContent = tr('birthInfoTitle', 'Doğum Bilgileri');
+        sheet.querySelector('[data-l="name"]').textContent  = en ? 'Full name at birth' : 'Doğumda verilen ad soyad';
+        sheet.querySelector('#bsName').placeholder = en ? 'First Middle Last' : 'Ad İkinci Ad Soyad';
         sheet.querySelector('[data-l="date"]').textContent  = en ? 'Date of Birth' : 'Doğum Tarihi';
         sheet.querySelector('[data-l="place"]').textContent = en ? 'Place of Birth' : 'Doğum Yeri';
         sheet.querySelector('[data-l="time"]').textContent  = en ? 'Time of Birth' : 'Doğum Saati';
@@ -129,6 +140,7 @@
         document.body.append(overlay, sheet);
         overlay.addEventListener('click', closeBirthSheet);
         sheet.querySelector('.birth-sheet-close').addEventListener('click', closeBirthSheet);
+        window.mistixSwipeClose(sheet, closeBirthSheet);
         sheet.querySelector('#bsSave').addEventListener('click', save);
         const placeInput = sheet.querySelector('#bsPlace');
         placeInput.addEventListener('input', () => { selectedPlace = null; schedulePlaceSearch(placeInput.value); });
@@ -221,7 +233,12 @@
         if (!user) return;
         try {
             const doc = await firebase.firestore().collection('users').doc(user.uid).get();
-            const b = doc.exists ? doc.data().birthInfo : null;
+            const d = doc.exists ? doc.data() : {};
+            const b = d.birthInfo;
+            loadedNum = d.numerologyName || null;
+            loadedBirth = b || null;
+            const nm = (b && b.name) || (loadedNum && loadedNum.birth) || '';
+            if (nm) $('bsName').value = nm;
             if (!b) return;
             if (b.day) $('bsDay').value = b.day;
             if (b.month) $('bsMonth').value = b.month;
@@ -236,9 +253,15 @@
         } catch (e) { console.log('Doğum bilgisi yükleme hatası:', e); }
     }
 
+    let loadedNum = null, loadedBirth = null;
     async function save() {
         const user = firebase.auth().currentUser;
         if (!user) return;
+        const name = $('bsName').value.trim().replace(/\s+/g, ' ');
+        if (name.split(' ').length < 2) {
+            setMsg(typeof getLang === 'function' && getLang() === 'en' ? 'Please enter your first and last name.' : 'Lütfen adını ve soyadını birlikte yaz.', 'error');
+            return;
+        }
         const day = parseInt($('bsDay').value), month = parseInt($('bsMonth').value), year = parseInt($('bsYear').value);
         if (!(day >= 1 && day <= 31) || !(month >= 1 && month <= 12) || !(year >= 1900 && year <= 2100)) {
             setMsg(typeof getLang === 'function' && getLang() === 'en' ? 'Please enter a valid date of birth.' : 'Lütfen geçerli bir doğum tarihi girin.', 'error');
@@ -254,7 +277,7 @@
         const time = $('bsTime').value;
         if (!/^\d{2}:\d{2}/.test(time)) { setMsg(en ? 'Please enter your time of birth.' : 'Lütfen doğum saatinizi girin.', 'error'); return; }
         const birthInfo = {
-            day, month, year,
+            name, day, month, year,
             ...selectedPlace,
             hour: parseInt(time.slice(0, 2)), minute: parseInt(time.slice(3, 5)),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -262,12 +285,23 @@
         const btn = $('bsSave');
         btn.disabled = true;
         try {
-            await firebase.firestore().collection('users').doc(user.uid).set({ birthInfo, natalStatus: 'pending' }, { merge: true });
+            // Numeroloji ad ve doğum tarihinden hesaplanır: ikisinden biri değiştiyse yeniden hesaplansın
+            const upd = { birthInfo, natalStatus: 'pending' };
+            const lb = loadedBirth || {};
+            let numRev = loadedNum && loadedNum.rev;
+            if (!loadedNum || loadedNum.birth !== name || lb.day !== day || lb.month !== month || lb.year !== year) {
+                numRev = Date.now();
+                upd.numerologyName = { birth: name, rev: numRev };
+                upd.numerologyPending = true;
+            }
+            await firebase.firestore().collection('users').doc(user.uid).set(upd, { merge: true });
+            loadedNum = { birth: name, rev: numRev };
+            loadedBirth = birthInfo;
             setStatus(true);
             // Harita hemen alınsın (astro-client.js yüklü sayfalarda)
             if (window.astroEnsureNatal) window.astroEnsureNatal(user.uid, { birthInfo });
             setMsg(tr('birthSaved', 'Doğum bilgileriniz kaydedildi.'), 'success');
-            const detail = { day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
+            const detail = { name, numRev, day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
             setTimeout(() => { closeBirthSheet(); document.dispatchEvent(new CustomEvent('birthinfo-saved', { detail })); }, 700);
         } catch (err) {
             setMsg('Hata: ' + err.message, 'error');
@@ -311,6 +345,50 @@
                 }
             } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
         });
+    });
+
+    // Alttan açılan sayfayı parmakla aşağı çekip kapatma (tüm sayfalarda ortak).
+    // İçerik aşağı kaydırılmışsa önce içerik kayar; en üstteyken çekince sayfa iner.
+    window.mistixSwipeClose = function (sheet, close) {
+        let y0 = null, dy = 0, dragging = false;
+        sheet.addEventListener('touchstart', e => {
+            y0 = null;
+            if (e.touches.length !== 1) return;
+            for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+                if (el.scrollTop > 0) return;
+                if (el === sheet) break;
+            }
+            y0 = e.touches[0].clientY; dy = 0; dragging = false;
+        }, { passive: true });
+        sheet.addEventListener('touchmove', e => {
+            if (y0 == null) return;
+            dy = e.touches[0].clientY - y0;
+            if (!dragging) {
+                if (dy < -4) { y0 = null; return; }
+                if (dy < 10) return;
+                dragging = true;
+                sheet.style.transition = 'none';
+                if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+            }
+            if (e.cancelable) e.preventDefault();
+            sheet.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+        }, { passive: false });
+        const end = () => {
+            if (y0 == null) return;
+            y0 = null;
+            if (!dragging) return;
+            dragging = false;
+            sheet.style.transition = '';
+            sheet.style.transform = '';
+            if (dy > Math.min(110, sheet.offsetHeight * 0.25)) close();
+        };
+        sheet.addEventListener('touchend', end);
+        sheet.addEventListener('touchcancel', end);
+    };
+    // Sayfalardaki yorum sayfası (#readingSheet) da aynı şekilde kapanır
+    document.addEventListener('DOMContentLoaded', function () {
+        const rs = document.getElementById('readingSheet'), rc = document.getElementById('readingSheetClose');
+        if (rs && rc) window.mistixSwipeClose(rs, () => rc.click());
     });
 
     // Uyum sayfası (partner-sheet.js) aynı yer aramasını kullanır

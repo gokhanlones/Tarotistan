@@ -2,20 +2,17 @@
 // Doğum Bilgileri sayfasıyla (birth-sheet.js) aynı ölçüde, alttan yükselen sayfa.
 // Görünüm için birth-sheet.js'in eklediği .birth-sheet stilleri kullanılır;
 // yer araması da oradan gelir (window.mistixGeoSearch).
-//   openPartnerSheet(partner|null, onSave)  → onSave({ name, relation, day, month, year, hour, minute, place, latitude, longitude, timezone })
+//   openPartnerSheet(partner|null, onSave)  → onSave({ name, label, day, month, year, hour, minute, place, latitude, longitude, timezone })
 //   openPartnerActions(partner, { onEdit, onDelete })
 //   showRewardedAd() → Promise (reklam bitince çözülür)
 // ─────────────────────────────────────────────────────────────────────────────
 (function () {
     const css = `
-        .partner-rel { display: flex; gap: 8px; }
-        .partner-rel button { flex: 1; padding: 11px; border: 2px solid #e8e8ed; border-radius: 10px; background: #fff;
-            font-family: 'Times New Roman', Times, serif; font-size: 1rem; color: #000; cursor: pointer; }
-        .partner-rel button.on { border-color: #000; background: #000; color: #fff; }
-        .partner-actions button { width: 100%; padding: 14px; margin-top: 8px; border-radius: 10px; cursor: pointer;
-            font-family: 'Times New Roman', Times, serif; font-size: 1rem; font-weight: 700; }
-        .partner-actions .pa-edit { background: #000; color: #fff; border: none; }
-        .partner-actions .pa-delete { background: #fff; color: #e74c3c; border: 2px solid #e8e8ed; }
+        .partner-actions button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 10px; cursor: pointer;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.9rem; font-weight: 400; }
+        .partner-actions .pa-edit { background: #fff; color: #202122; border: 1px solid #d5d5da; }
+        .partner-actions .pa-delete { background: #fff; color: #d33; border: 1px solid #d5d5da; }
+        .partner-actions-sheet .birth-sheet-title { font-size: 0.95rem; font-weight: 400; letter-spacing: 0; color: #54595d; }
         .reward-ad { position: fixed; inset: 0; z-index: 400; background: #fff; display: none;
             flex-direction: column; align-items: center; justify-content: center; padding: 24px;
             font-family: 'Times New Roman', Times, serif; text-align: center; }
@@ -49,12 +46,13 @@
         const close = () => { overlay.classList.remove('active'); sheet.classList.remove('active'); };
         overlay.addEventListener('click', close);
         sheet.querySelector('.birth-sheet-close').addEventListener('click', close);
+        if (window.mistixSwipeClose) window.mistixSwipeClose(sheet, close);
         return { overlay, sheet, content: sheet.querySelector('.sheet-content'), close,
             open() { void sheet.offsetWidth; overlay.classList.add('active'); sheet.classList.add('active'); } };
     }
 
     // ---- Kişi ekle / düzenle ----
-    let form = null, onSaveCb = null, selectedPlace = null, relation = 'romantic', searchTimer = null, searchSeq = 0;
+    let form = null, onSaveCb = null, selectedPlace = null, searchTimer = null, searchSeq = 0;
     function buildForm() {
         const s = sheetShell('Kişi Ekle');
         s.content.innerHTML = `
@@ -63,11 +61,8 @@
                 <input class="birth-sheet-input" id="psName" type="text" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Ad Soyad">
             </div>
             <div class="birth-sheet-field">
-                <div class="birth-sheet-label">İlişki</div>
-                <div class="partner-rel">
-                    <button type="button" data-rel="romantic">Sevgili</button>
-                    <button type="button" data-rel="friendship">Arkadaş</button>
-                </div>
+                <div class="birth-sheet-label">Tanım</div>
+                <input class="birth-sheet-input" id="psLabel" type="text" autocomplete="off" autocapitalize="sentences" maxlength="24" placeholder="Örn. Sevgilim, Arkadaşım, Annem">
             </div>
             <div class="birth-sheet-field">
                 <div class="birth-sheet-label">Doğum Tarihi</div>
@@ -90,7 +85,6 @@
             </div>
             <button class="birth-sheet-save" id="psSave">Kaydet</button>
             <div class="birth-sheet-msg" id="psMsg"></div>`;
-        s.content.querySelectorAll('[data-rel]').forEach(b => b.addEventListener('click', () => setRelation(b.dataset.rel)));
         const place = s.content.querySelector('#psPlace');
         place.addEventListener('input', () => { selectedPlace = null; schedulePlaceSearch(place.value); });
         s.content.querySelector('#psSave').addEventListener('click', save);
@@ -98,10 +92,8 @@
     }
     const $ = id => form.content.querySelector('#' + id);
     function setMsg(text, kind) { const m = $('psMsg'); m.textContent = text; m.className = 'birth-sheet-msg' + (kind ? ' ' + kind : ''); }
-    function setRelation(r) {
-        relation = r === 'friendship' ? 'friendship' : 'romantic';
-        form.content.querySelectorAll('[data-rel]').forEach(b => b.classList.toggle('on', b.dataset.rel === relation));
-    }
+    // Eski kayıtlarda tanım yok, ilişki türü vardı
+    window.mistixPartnerLabel = p => (p && p.label) || (p && p.relation === 'friendship' ? 'Arkadaş' : 'Sevgili');
     function renderPlaces(items, info) {
         const list = $('psPlaceList');
         list.innerHTML = '';
@@ -136,13 +128,15 @@
         const name = $('psName').value.trim().replace(/\s+/g, ' ');
         const day = parseInt($('psDay').value, 10), month = parseInt($('psMonth').value, 10), year = parseInt($('psYear').value, 10);
         const time = $('psTime').value;
+        const label = $('psLabel').value.trim().replace(/\s+/g, ' ');
         if (!name) { setMsg('Lütfen adını yazın.', 'error'); return; }
+        if (!label) { setMsg('Lütfen bir tanım yazın (ör. Sevgilim).', 'error'); return; }
         if (!(day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900 && year <= new Date().getFullYear())) {
             setMsg('Lütfen geçerli bir doğum tarihi girin.', 'error'); return;
         }
         if (!selectedPlace) { setMsg('Lütfen doğum yerini listeden seçin.', 'error'); return; }
         if (!/^\d{2}:\d{2}/.test(time)) { setMsg('Lütfen doğum saatini girin.', 'error'); return; }
-        const p = { name, relation, day, month, year, hour: parseInt(time.slice(0, 2), 10), minute: parseInt(time.slice(3, 5), 10), ...selectedPlace };
+        const p = { name, label, day, month, year, hour: parseInt(time.slice(0, 2), 10), minute: parseInt(time.slice(3, 5), 10), ...selectedPlace };
         form.close();
         if (onSaveCb) onSaveCb(p);
     }
@@ -160,7 +154,7 @@
         $('psPlace').value = partner ? partner.place || '' : '';
         selectedPlace = partner && partner.place && typeof partner.latitude === 'number'
             ? { place: partner.place, latitude: partner.latitude, longitude: partner.longitude, timezone: partner.timezone || null } : null;
-        setRelation(partner ? partner.relation : 'romantic');
+        $('psLabel').value = partner ? window.mistixPartnerLabel(partner) : '';
         form.open();
     };
 
@@ -169,6 +163,7 @@
     window.openPartnerActions = function (partner, cbs) {
         if (!actions) {
             actions = sheetShell('');
+            actions.sheet.classList.add('partner-actions-sheet');
             actions.content.innerHTML = '<div class="partner-actions"><button class="pa-edit">Düzenle</button><button class="pa-delete">Sil</button></div>';
             actions.content.querySelector('.pa-edit').addEventListener('click', () => { actions.close(); actionCbs.onEdit && actionCbs.onEdit(); });
             actions.content.querySelector('.pa-delete').addEventListener('click', () => { actions.close(); actionCbs.onDelete && actionCbs.onDelete(); });
