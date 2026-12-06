@@ -6,14 +6,15 @@
     <title>MISTI'X</title>
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
-    <script src="birth-sheet.js?v=20261205c" data-require-complete></script>
+    <script src="user-cache.js?v=20261206"></script>
+    <script src="birth-sheet.js?v=20261206" data-require-complete></script>
     <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="tarot-nav.js?v=20261205"></script>
-    <script src="home-icon.js?v=20261206"></script>
+    <script src="tarot-nav.js?v=20261206"></script>
+    <script src="home-icon.js?v=20261206b"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
@@ -609,8 +610,7 @@
         async function showChart(uid) {
             const status = document.getElementById('chartStatus');
             try {
-                const doc = await firebase.firestore().collection('users').doc(uid).get();
-                let data = doc.exists ? doc.data() : {};
+                let data = await mistixUserData(uid); // önbellekli (user-cache.js)
                 renderProfection(data.profection);
                 renderNatalReading(data.natalReading);
                 renderDailyReading(data.dailyReading);

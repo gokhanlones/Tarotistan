@@ -299,14 +299,15 @@
         firebase.auth().onAuthStateChanged(async function (user) {
             if (!user) return;
             try {
-                const doc = await firebase.firestore().collection('users').doc(user.uid).get();
-                const complete = isComplete(doc.exists ? doc.data().birthInfo : null);
+                const data = window.mistixUserData ? await window.mistixUserData(user.uid)
+                    : await firebase.firestore().collection('users').doc(user.uid).get().then(d => d.exists ? d.data() : {});
+                const complete = isComplete(data.birthInfo);
                 setStatus(complete);
                 if (!complete && REQUIRE) { location.replace('dashboard.html'); return; }
                 if (!complete && AUTO_OPEN) setTimeout(openBirthSheet, 400);
                 // Bilgisi önceden kayıtlı ama haritası hiç istenmemiş kullanıcılar için
-                if (complete && !doc.data().natalStatus) {
-                    doc.ref.set({ natalStatus: 'pending' }, { merge: true }).catch(() => {});
+                if (complete && !data.natalStatus) {
+                    firebase.firestore().collection('users').doc(user.uid).set({ natalStatus: 'pending' }, { merge: true }).catch(() => {});
                 }
             } catch (e) { console.log('Doğum bilgisi kontrol hatası:', e); }
         });

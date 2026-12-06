@@ -49,8 +49,9 @@
         firebase.auth().onAuthStateChanged(async function (user) {
             if (!user) return;
             try {
-                const doc = await firebase.firestore().collection('users').doc(user.uid).get();
-                save(signOf(doc.exists ? doc.data() : null));
+                const data = window.mistixUserData ? await window.mistixUserData(user.uid)
+                    : await firebase.firestore().collection('users').doc(user.uid).get().then(d => d.exists ? d.data() : null);
+                save(signOf(data));
             } catch (e) { console.log('Güneş burcu okunamadı:', e); }
         });
     }
