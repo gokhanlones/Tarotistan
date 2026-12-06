@@ -56,8 +56,7 @@
         });
     }
 
-    // Doğum bilgisi ya da harita güncellenince ikon da güncellenir
-    document.addEventListener('astro-updated', e => save(signOf(e.detail)));
+    // Doğum bilgisi güncellenince ikon da güncellenir
     document.addEventListener('birthinfo-saved', e => {
         const d = e.detail || {};
         save(signFromDate(d.day, d.month));

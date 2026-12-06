@@ -9,7 +9,6 @@
     <script src="user-cache.js?v=20261206b"></script>
     <script src="birth-sheet.js?v=20261206e" data-require-complete></script>
     <script src="partner-sheet.js?v=20261206c"></script>
-    <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -57,11 +56,6 @@
         .chart-page {
             position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
             overflow-y: auto; padding: 0 16px 24px;
-        }
-        .chart-caption {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: 0.8rem; color: #54595d;
-            padding-bottom: 6px; border-bottom: 1px solid #a2a9b1; margin: 8px 0 12px;
         }
         .chart-svg img { width: 100%; height: auto; display: block; }
         .chart-status {
@@ -169,24 +163,6 @@
             font-size: 0.95rem; color: #202122; line-height: 1.6; white-space: pre-wrap;
         }
 
-        /* Yakında */
-        .coming-soon {
-            position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
-            gap: 18px;
-            padding: 0 24px;
-            text-align: center;
-        }
-        .coming-soon-text {
-            font-size: 1.6rem; font-weight: 700;
-            letter-spacing: 2px;
-            color: #000;
-            opacity: 0;
-        }
-        .coming-soon-text.show { animation: comingSoonFade 1s ease-in forwards; }
-        @keyframes comingSoonFade { to { opacity: 1; } }
-
         /* Alt navigasyon */
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0;
@@ -232,19 +208,6 @@
         .auth-check.hidden { display: none; }
         .spinner { width: 40px; height: 40px; border: 3px solid #e8e8ed; border-top-color: #000; border-radius: 50%; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
-        /* Göz ikonu alanı (sonuç varsa görünür, yoksa yeri korunur) */
-        .topbar-icon {
-            width: 40px; height: 40px;
-            display: flex; align-items: center; justify-content: center;
-            flex-shrink: 0;
-            cursor: pointer;
-        }
-        .topbar-icon img {
-            width: 28px; height: 28px;
-            object-fit: contain;
-            border-radius: 50%;
-        }
-        .topbar-icon.hidden { visibility: hidden; pointer-events: none; }
         /* Uyum: üst barın sağında kişi ekleme butonu (soldaki menü butonuyla aynı genişlikte) */
         .add-btn { width: 40px; height: 40px; background: none; border: none; display: flex; align-items: center;
             justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; color: #000; }
@@ -885,10 +848,6 @@
                         userData = fresh;
                         renderSynastry();
                     }).catch(e => console.log('Uyum yenilenemedi:', e));
-                }
-                if (!data.natalChartSvg) {
-                    status.textContent = 'Haritan hazırlanıyor…';
-                    data = await astroEnsureNatal(uid, data); // Worker'dan anında al
                 }
                 const svg = svgImage(data.natalChartSvg);
                 if (svg) {

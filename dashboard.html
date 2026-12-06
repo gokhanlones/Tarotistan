@@ -8,7 +8,6 @@
     <script src="clients.js?v=20261205"></script>
     <script src="user-cache.js?v=20261206b"></script>
     <script src="birth-sheet.js?v=20261206e" data-auto-open></script>
-    <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -72,66 +71,6 @@
             gap: 16px;
             max-width: 480px;
             margin: 0 auto;
-        }
-
-        .card-area {
-            display: flex;
-            justify-content: flex-start;
-            align-items: center;
-            min-height: 110px;
-            border: 1.5px solid #ffffff;
-            border-radius: 14px;
-            padding: 10px 14px;
-            background: url('cardsplan.png') center/cover no-repeat;
-            cursor: pointer;
-            transition: transform 0.15s, box-shadow 0.15s;
-        }
-
-        .single-card-container {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 12px;
-            width: 100%;
-        }
-        .single-card-img {
-            width: 56px;
-            height: 80px;
-            object-fit: contain;
-            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.28));
-            flex-shrink: 0;
-        }
-
-        .three-card-container {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 12px;
-            width: 100%;
-        }
-        .three-card-img {
-            height: 80px;
-            width: auto;
-            max-width: 120px;
-            object-fit: contain;
-            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.28));
-            flex-shrink: 0;
-        }
-
-        .card-text {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            font-size: 0.9rem;
-            font-weight: 700;
-            color: #000000;
-            line-height: 1.3;
-            word-break: break-word;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.8);
         }
 
         /* Burç yorumu: Wikipedia makalesi gibi, zeminsiz ve sola yaslı */
@@ -234,113 +173,6 @@
             width: 34px; height: 34px;
             object-fit: contain; border-radius: 6px;
         }
-
-        .modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,0.55);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 76px 24px 0;
-            z-index: 100;
-        }
-        .modal-overlay.active { display: flex; }
-        .modal-box {
-            width: 100%; max-width: 340px;
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 24px;
-            display: flex; flex-direction: column;
-            align-items: center; gap: 12px;
-        }
-        .modal-title { font-size: 1.3rem; font-weight: 700; color: #000; }
-        .intent-input {
-            width: 100%; min-height: 90px;
-            border: 2px solid #e8e8ed; border-radius: 10px;
-            padding: 12px;
-            font-family: 'Times New Roman', Times, serif;
-            font-size: 1rem; color: #000;
-            resize: none;
-        }
-        .intent-input:focus { border-color: #000; outline: none; }
-        .cooldown-remaining { font-size: 0.95rem; color: #555; text-align: center; }
-        .premium-features {
-            width: 100%;
-            display: flex; flex-direction: column; gap: 8px;
-            margin: 2px 0 4px;
-        }
-        .premium-feature-item {
-            display: flex; align-items: center; gap: 8px;
-            font-size: 0.88rem; color: #333;
-        }
-        .premium-feature-item::before { content: '\2726'; color: #D4AF37; flex-shrink: 0; }
-        .premium-cta-btn {
-            width: 100%; padding: 14px;
-            background: #000; color: #fff;
-            border: none; border-radius: 10px;
-            font-family: 'Times New Roman', Times, serif;
-            font-size: 1rem; font-weight: 600;
-            cursor: pointer;
-        }
-        .modal-close-text {
-            background: none; border: none;
-            color: #888; font-size: 0.85rem;
-            cursor: pointer; padding: 4px;
-        }
-        .char-counter {
-            align-self: flex-end;
-            font-size: 0.75rem; color: #999;
-            margin-top: -6px;
-        }
-        .send-btn {
-            width: 52px; height: 52px;
-            border-radius: 50%;
-            background: #000; border: none;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; margin-top: 4px;
-        }
-        .send-btn svg { width: 22px; height: 22px; fill: #fff; }
-        .send-btn:disabled { background: #ccc; cursor: not-allowed; }
-
-        .birth-modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,0.55);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 76px 24px 0;
-            z-index: 100;
-        }
-        .birth-modal-overlay.active { display: flex; }
-        .birth-modal-box {
-            width: 100%; max-width: 340px;
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 24px;
-            display: flex; flex-direction: column;
-            gap: 16px;
-        }
-        .birth-modal-title { font-size: 1.2rem; font-weight: 700; color: #000; text-align: center; }
-        .birth-modal-desc { font-size: 0.9rem; color: #555; text-align: center; line-height: 1.4; }
-        .birth-form-row { display: flex; gap: 8px; }
-        .birth-form-input {
-            flex: 1; padding: 12px;
-            border: 2px solid #e8e8ed; border-radius: 10px;
-            font-size: 1rem;
-            font-family: 'Times New Roman', Times, serif;
-            text-align: center; outline: none;
-        }
-        .birth-form-input:focus { border-color: #000; }
-        .birth-form-input::placeholder { color: #aaa; }
-        .birth-save-btn {
-            width: 100%; padding: 14px;
-            background: #000; color: #fff;
-            border: none; border-radius: 10px;
-            font-family: 'Times New Roman', Times, serif;
-            font-size: 1rem; font-weight: 600; cursor: pointer;
-        }
-        .birth-save-btn:disabled { background: #ccc; }
-        .birth-msg { font-size: 0.85rem; text-align: center; min-height: 20px; }
-        .birth-msg.success { color: #28a745; }
-        .birth-msg.error { color: #e74c3c; }
 
         .sidebar-overlay {
             position: fixed; inset: 0;
@@ -684,9 +516,6 @@
         // Doğum bilgileri artık alttan yükselen ortak sayfada (birth-sheet.js)
         function openBirthModal() { openBirthSheet(); }
 
-        // Doğum bilgisi kaydedilince harita yenilenir (birth-sheet.js → astro-client.js)
-        document.addEventListener('astro-updated', e => renderBigThree(e.detail && e.detail.natalChart));
-
         document.addEventListener('birthinfo-saved', function(e) {
             const { day, month, year } = e.detail;
             userBirthInfo = { day, month, year };
@@ -764,8 +593,6 @@
                 const docData   = await mistixUserData(user.uid);
                 const birthInfo = docData.birthInfo || null;
                 renderBigThree(docData.natalChart || null);
-                // Eksikse Worker'dan anında al (astro-client.js)
-                astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 loadAndShowHoroscope(birthInfo, docData.dailyHoroscope);
                 renderWeekly(birthInfo, docData.weeklyReading);
