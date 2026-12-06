@@ -7,8 +7,8 @@
     <script src="lang.js"></script>
     <script src="clients.js?v=20261205"></script>
     <script src="user-cache.js?v=20261206b"></script>
-    <script src="birth-sheet.js?v=20261206d" data-require-complete></script>
-    <script src="partner-sheet.js?v=20261206b"></script>
+    <script src="birth-sheet.js?v=20261206e" data-require-complete></script>
+    <script src="partner-sheet.js?v=20261206c"></script>
     <script src="astro-client.js?v=20261205"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -145,7 +145,7 @@
         /* Yorum sayfası: alt barın üstünden üst barın altına kadar yükselir */
         .reading-sheet {
             position: fixed; top: 60px; bottom: 68px; left: 0; right: 0;
-            background: #fff; z-index: 20; overflow-y: auto;
+            background: #fff; z-index: 5; overflow-y: auto; /* alt ve üst barın arkasından kayar */
             padding: 0 16px 24px;
             transform: translateY(100%); visibility: hidden;
             transition: transform 0.3s ease, visibility 0s linear 0.3s;
