@@ -193,6 +193,17 @@
         }
         .horoscope-date.hidden, .horoscope-date:empty { display: none; }
 
+        /* Haftalık kişisel yorum: burç yorumunun altında, aynı makale düzeninde */
+        .weekly-area { padding: 4px 4px 12px; margin-top: 8px; text-align: left; }
+        .weekly-area.hidden { display: none; }
+        .weekly-area .horoscope-title { margin-top: 0; padding-top: 10px; border-top: 1px solid #a2a9b1; }
+        .weekly-theme {
+            font-family: Georgia, 'Linux Libertine', 'Times New Roman', Times, serif;
+            font-size: 1.05rem; color: #000; margin-bottom: 8px;
+        }
+        .weekly-theme:empty { display: none; }
+        .weekly-insight { margin-top: 10px; }
+
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0;
             height: 68px;
@@ -494,6 +505,13 @@
             <div class="horoscope-desc" id="horoscopeDesc"></div>
             <div class="horoscope-date hidden" id="horoscopeDate"></div>
         </div>
+
+        <div class="weekly-area hidden" id="weeklyArea">
+            <div class="horoscope-title">Haftalık Kişisel Yorum</div>
+            <div class="weekly-theme" id="weeklyTheme"></div>
+            <div class="horoscope-desc" id="weeklyDesc"></div>
+            <div class="horoscope-date hidden" id="weeklyDate"></div>
+        </div>
     </div>
 
     <div class="bottom-nav">
@@ -657,7 +675,43 @@
             const { day, month, year } = e.detail;
             userBirthInfo = { day, month, year };
             showHoroscopePending(); // yeni burcun yorumu bir sonraki çalıştırmada gelir
+            renderWeekly(userBirthInfo, null);
         });
+
+        // Haftalık kişisel yorum: Actions işi (scripts/fetch-natal.js) haftada bir
+        // (Pazartesi başlar) çekip Türkçeye çevirir ve users/{uid}.weeklyReading'e yazar.
+        function weekStartIstanbul() {
+            const d = new Date(todayIstanbul() + 'T00:00:00Z');
+            d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+            return d.toISOString().slice(0, 10);
+        }
+        function trDate(iso) {
+            const [y, m, d] = String(iso || '').split('-').map(Number);
+            return y ? new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+        }
+        function renderWeekly(birthInfo, w) {
+            const area = document.getElementById('weeklyArea');
+            const desc = document.getElementById('weeklyDesc');
+            const dateEl = document.getElementById('weeklyDate');
+            if (!birthInfo?.day || !birthInfo?.month) { area.classList.add('hidden'); return; }
+            area.classList.remove('hidden');
+            if (!w || w.week !== weekStartIstanbul() || !w.text) {
+                document.getElementById('weeklyTheme').textContent = '';
+                desc.textContent = 'Bu haftanın yorumu hazırlanıyor. Birazdan tekrar bak.';
+                dateEl.classList.add('hidden');
+                return;
+            }
+            document.getElementById('weeklyTheme').textContent = w.theme || '';
+            desc.textContent = '';
+            [w.text].concat(w.insights || []).forEach((x, i) => {
+                const p = document.createElement('div');
+                if (i) p.className = 'weekly-insight';
+                p.textContent = x;
+                desc.appendChild(p);
+            });
+            dateEl.textContent = trDate(w.start || w.week) + (w.end ? ' – ' + trDate(w.end) : '');
+            dateEl.classList.remove('hidden');
+        }
 
         function loadAndShowHoroscope(birthInfo, horoscope) {
             if (!birthInfo?.day || !birthInfo?.month) { showHoroscopeEmpty(); return; }
@@ -689,6 +743,7 @@
                 astroEnsureNatal(user.uid, docData).then(d => renderBigThree(d.natalChart));
                 if (birthInfo?.day && birthInfo?.month) userBirthInfo = birthInfo;
                 loadAndShowHoroscope(birthInfo, docData.dailyHoroscope);
+                renderWeekly(birthInfo, docData.weeklyReading);
             } catch (e) {
                 console.log('Horoscope load error:', e);
                 showHoroscopeEmpty();

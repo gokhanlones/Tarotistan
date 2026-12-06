@@ -611,6 +611,76 @@ async function processProfections() {
     console.log(`Profeksiyon yazıldı: ${done}`);
 }
 
+// ─── Haftalık kişisel yorum: kişi başı haftada bir istek (Pazartesi başlar) ───
+// /api/v3/horoscope/weekly/personal → tema + özet Türkçeye çevrilir,
+// users/{uid}.weeklyReading'e yazılır (üzerine, birikmez).
+const MAX_WEEKLY_PER_RUN = 10;
+function weekStartLocal() {
+    const today = todayLocal();
+    const d = new Date(today + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+}
+async function processWeeklyReadings() {
+    if (!GEMINI_KEY) { console.log('Gemini anahtarı yok, haftalık yorum atlandı.'); return; }
+    const week = weekStartLocal();
+    const ready = await db.collection('users').where('natalStatus', '==', 'ready').get();
+    const due = ready.docs.filter(d => {
+        const u = d.data();
+        if (!isComplete(u.birthInfo)) return false;
+        const key = inputKey(u.birthInfo) + '|' + week;
+        const a = u.weeklyReadingAttempts;
+        if (a && a.key === key && a.count >= 2) return false; // kota için haftada en fazla 2 deneme
+        return !u.weeklyReading || u.weeklyReading.key !== key;
+    }).slice(0, MAX_WEEKLY_PER_RUN);
+    if (!due.length) { console.log('Haftalık yorumu bekleyen kullanıcı yok.'); return; }
+
+    let done = 0;
+    for (const doc of due) {
+        const b = doc.data().birthInfo;
+        const key = inputKey(b) + '|' + week;
+        await new Promise(r => setTimeout(r, 1100)); // ücretsiz plan: saniyede 1 istek
+        try {
+            const data = await callApi('/api/v3/horoscope/weekly/personal', {
+                birth: {
+                    year: b.year, month: b.month, day: b.day, hour: b.hour, minute: b.minute,
+                    city: b.place || b.city, lat: b.latitude, lng: b.longitude,
+                    ...(b.timezone ? { tz_str: b.timezone } : {}), time_known: true
+                },
+                week_start: week,
+                tz_str: READING_TZ
+            });
+            const d = (data && data.data) || {};
+            const c = d.content || {};
+            const text = textOf(c.text || c.weekly_summary);
+            if (!text) throw new Error('Haftalık yanıtta metin yok: ' + JSON.stringify(data).slice(0, 200));
+            const items = [{ title: textOf(c.theme) || 'Hafta', body: text }];
+            (Array.isArray(c.supporting_insights) ? c.supporting_insights : []).map(textOf).filter(Boolean)
+                .forEach(x => items.push({ title: '', body: x }));
+            const tr = (await translateWithGemini(items, 'bir kişinin bu haftaki kişisel astroloji yorumudur'))
+                .sort((x, y) => x.i - y.i);
+            const main = tr.find(x => x.i === 0) || tr[0];
+            await doc.ref.update({
+                weeklyReading: {
+                    key, week, start: (d.period && d.period.start) || week, end: (d.period && d.period.end) || '',
+                    theme: main.title, text: main.body,
+                    insights: tr.filter(x => x !== main).map(x => x.body),
+                    scores: d.scores || null,
+                    source: 'freeastroapi+gemini', updatedAt: FieldValue.serverTimestamp()
+                },
+                weeklyReadingAttempts: FieldValue.delete()
+            });
+            done++;
+        } catch (err) {
+            console.error(doc.id, err.message);
+            const a = doc.data().weeklyReadingAttempts;
+            await doc.ref.update({ weeklyReadingAttempts: { key, count: (a && a.key === key ? a.count : 0) + 1 } });
+            if (err.status === 429) { console.error('FreeAstroAPI limiti doldu, durduruluyor.'); break; }
+        }
+    }
+    console.log(`Haftalık yorum yazıldı: ${done}`);
+}
+
 const MAX_SVG_PER_RUN = 10;
 const MAX_SVG_BYTES = 700 * 1024; // Firestore belge sınırı 1 MiB
 
@@ -675,5 +745,6 @@ async function processChartSvgs() {
     try { await processNatalReadings(); } catch (e) { failed = true; console.error(e); }
     try { await processDailyHoroscopes(); } catch (e) { failed = true; console.error(e); }
     try { await processProfections(); } catch (e) { failed = true; console.error(e); }
+    try { await processWeeklyReadings(); } catch (e) { failed = true; console.error(e); }
     process.exit(failed ? 1 : 0);
 })();
