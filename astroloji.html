@@ -70,23 +70,25 @@
         }
 
         /* Günlük harita yorumu: üçlü ikon satırları */
-        .reading-list { margin-top: 28px; }
+        .reading-list { margin-top: 16px; }
         .reading-list.hidden { display: none; }
         .reading-list.tab-off { display: none; }
-        .group-tabs { display: flex; gap: 10px; margin-top: 28px; }
+        /* Grup butonları: yuvarlak, sadece ikon; seçili olan altın sarısı */
+        .group-tabs { display: flex; justify-content: space-evenly; margin-top: 28px; }
         .group-tab {
-            flex: 1 1 0; min-width: 0; aspect-ratio: 3 / 4;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-            padding: 10px 6px; background: #fff; color: #202122;
-            border: 1px solid #a2a9b1; border-radius: 10px; cursor: pointer;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: 0.8rem; line-height: 1.3; text-align: center;
+            width: 58px; height: 58px; flex: none; border-radius: 50%; padding: 0;
+            display: flex; align-items: center; justify-content: center;
+            background: #fff; color: #202122; border: 1px solid #a2a9b1; cursor: pointer;
         }
-        .group-tab svg { width: 30px; height: 30px; flex: none; }
-        .group-tab span { min-height: 3.9em; display: flex; align-items: flex-start; justify-content: center; }
-        /* Seçili buton: altın sarısı zemin, çerçevesiz */
+        .group-tab svg { width: 28px; height: 28px; flex: none; }
         .group-tab.active { background: #d4af37; color: #000; border-color: #d4af37; }
         .group-tab:active { opacity: 0.85; }
+        /* Açık alanın başlığı (butonların altında) */
+        .group-title {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            font-size: 0.8rem; color: #54595d; margin-top: 24px;
+            padding-bottom: 6px; border-bottom: 1px solid #a2a9b1;
+        }
         .group-empty {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.9rem; color: #54595d; text-align: center; padding: 40px 0;
@@ -121,7 +123,7 @@
         #profectionRows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
         .profection-year {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            font-size: min(0.8rem, 3.3vw); color: #54595d; text-align: center; margin: -12px 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            font-size: min(0.8rem, 3.3vw); color: #54595d; text-align: center; margin: 0 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .period-card {
             display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
@@ -289,23 +291,20 @@
         <div class="chart-status" id="chartStatus">Yükleniyor…</div>
         <!-- Harita altındaki üç grup: butona basılan grup butonların altında açılır -->
         <div class="group-tabs" id="groupTabs" role="tablist">
-            <button type="button" class="group-tab active" role="tab" aria-selected="true" data-target="profectionList">
+            <button type="button" class="group-tab active" role="tab" aria-selected="true" data-target="profectionList" aria-label="Yıllık Dönem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
-                <span>Yıllık Dönem</span>
             </button>
-            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="natalReadingList">
+            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="natalReadingList" aria-label="Doğum Haritası Yorumu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M3 12h18M12 3v18"/></svg>
-                <span>Doğum Haritası Yorumu</span>
             </button>
-            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="readingList">
+            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="readingList" aria-label="Günlük Harita Yorumu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
-                <span>Günlük Harita Yorumu</span>
             </button>
-            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="synastryList">
+            <button type="button" class="group-tab" role="tab" aria-selected="false" data-target="synastryList" aria-label="Uyum">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>
-                <span>Uyum</span>
             </button>
         </div>
+        <div class="group-title" id="groupTitle">Yıllık Dönem</div>
         <div class="group-empty hidden" id="groupEmpty">Bu bölüm henüz hazır değil. Birazdan tekrar bak.</div>
         <div class="reading-list hidden" id="profectionList">
             <div class="profection-year" id="profectionYear"></div>
@@ -647,6 +646,8 @@
                 b.setAttribute('aria-selected', on ? 'true' : 'false');
                 document.getElementById(b.dataset.target).classList.toggle('tab-off', !on);
             });
+            const on = groupTabs.find(b => b.dataset.target === target);
+            document.getElementById('groupTitle').textContent = on ? on.getAttribute('aria-label') : '';
             updateGroupEmpty();
         }
         groupTabs.forEach(b => b.addEventListener('click', () => showGroup(b.dataset.target)));
