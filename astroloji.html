@@ -77,15 +77,15 @@
         .group-tab {
             flex: 1 1 0; min-width: 0; aspect-ratio: 3 / 4;
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-            padding: 10px 6px; background: #d4af37; color: #000;
-            border: none; border-radius: 10px; cursor: pointer;
+            padding: 10px 6px; background: #fff; color: #202122;
+            border: 1px solid #a2a9b1; border-radius: 10px; cursor: pointer;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             font-size: 0.8rem; line-height: 1.3; text-align: center;
         }
         .group-tab svg { width: 30px; height: 30px; flex: none; }
         .group-tab span { min-height: 3.9em; display: flex; align-items: flex-start; justify-content: center; }
-        /* Seçili buton: koyu altın zemin, kalın yazı (çerçeve yok) */
-        .group-tab.active { background: #a8862a; font-weight: 600; }
+        /* Seçili buton: altın sarısı zemin, çerçevesiz */
+        .group-tab.active { background: #d4af37; color: #000; border-color: #d4af37; }
         .group-tab:active { opacity: 0.85; }
         .group-empty {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
