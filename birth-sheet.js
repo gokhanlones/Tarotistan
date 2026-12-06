@@ -292,8 +292,6 @@
             loadedNum = { birth: name, rev: numRev };
             loadedBirth = birthInfo;
             setStatus(true);
-            // Harita hemen alınsın (astro-client.js yüklü sayfalarda)
-            if (window.astroEnsureNatal) window.astroEnsureNatal(user.uid, { birthInfo });
             setMsg(tr('birthSaved', 'Doğum bilgileriniz kaydedildi.'), 'success');
             const detail = { name, numRev, day, month, year, place: birthInfo.place, hour: birthInfo.hour, minute: birthInfo.minute };
             setTimeout(() => { closeBirthSheet(); document.dispatchEvent(new CustomEvent('birthinfo-saved', { detail })); }, 700);

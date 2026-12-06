@@ -191,57 +191,6 @@
         @keyframes swingL { 0%, 100% { transform: translateX(2px); } 50% { transform: translateX(-8px); } }
         @keyframes swingR { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(8px); } }
 
-        .horoscope-area {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            min-height: 100px;
-            border: 1.5px solid #ffffff;
-            border-radius: 14px;
-            padding: 14px 16px;
-            background: #cfebff;
-            margin-top: 16px;
-            cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
-        }
-        .horoscope-area:hover { transform: scale(1.01); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-        .horoscope-area:active { transform: scale(0.98); }
-        .horoscope-header {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 8px;
-            width: 100%;
-        }
-        .horoscope-icon {
-            width: 20px; height: 20px;
-            object-fit: contain;
-            flex-shrink: 0;
-        }
-        .horoscope-sign-name {
-            font-size: 1.1rem; font-weight: 700;
-            color: #000000;
-        }
-        .horoscope-title {
-            font-size: 0.85rem; font-weight: 600;
-            color: #555555;
-            text-align: center;
-            width: 100%;
-        }
-        .horoscope-desc {
-            font-size: 0.85rem;
-            color: #000000;
-            line-height: 1.45;
-            text-align: justify;
-        }
-        .horoscope-date {
-            font-size: 0.75rem;
-            color: #000000;
-            margin-top: 2px;
-            text-align: right;
-        }
-
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0;
             height: 68px;
@@ -349,47 +298,6 @@
         .send-btn svg { width: 22px; height: 22px; fill: #fff; }
         .send-btn:disabled { background: #ccc; cursor: not-allowed; }
 
-        .birth-modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,0.55);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 76px 24px 0;
-            z-index: 100;
-        }
-        .birth-modal-overlay.active { display: flex; }
-        .birth-modal-box {
-            width: 100%; max-width: 340px;
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 24px;
-            display: flex; flex-direction: column;
-            gap: 16px;
-        }
-        .birth-modal-title { font-size: 1.2rem; font-weight: 700; color: #000; text-align: center; }
-        .birth-modal-desc { font-size: 0.9rem; color: #555; text-align: center; line-height: 1.4; }
-        .birth-form-row { display: flex; gap: 8px; }
-        .birth-form-input {
-            flex: 1; padding: 12px;
-            border: 2px solid #e8e8ed; border-radius: 10px;
-            font-size: 1rem;
-            font-family: 'Times New Roman', Times, serif;
-            text-align: center; outline: none;
-        }
-        .birth-form-input:focus { border-color: #000; }
-        .birth-form-input::placeholder { color: #aaa; }
-        .birth-save-btn {
-            width: 100%; padding: 14px;
-            background: #000; color: #fff;
-            border: none; border-radius: 10px;
-            font-family: 'Times New Roman', Times, serif;
-            font-size: 1rem; font-weight: 600; cursor: pointer;
-        }
-        .birth-save-btn:disabled { background: #ccc; }
-        .birth-msg { font-size: 0.85rem; text-align: center; min-height: 20px; }
-        .birth-msg.success { color: #28a745; }
-        .birth-msg.error { color: #e74c3c; }
-
         .sidebar-overlay {
             position: fixed; inset: 0;
             background: rgba(0,0,0,0.45);
@@ -434,95 +342,6 @@
             animation: spin 1s linear infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
-
-        .zodiac-modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(0,0,0,0.6);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 60px 16px 40px;
-            z-index: 200;
-            overflow-y: auto;
-        }
-        .zodiac-modal-overlay.active { display: flex; }
-        .zodiac-modal-box {
-            width: 100%; max-width: 480px;
-            background: #ffffff;
-            border-radius: 20px;
-            padding: 0;
-            display: flex; flex-direction: column;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.25);
-        }
-        .zodiac-modal-header {
-            background: #cfebff;
-            padding: 24px 20px 20px;
-            text-align: center;
-            position: relative;
-        }
-        .zodiac-modal-close {
-            position: absolute; top: 14px; right: 14px;
-            width: 32px; height: 32px;
-            background: rgba(255,255,255,0.8);
-            border: none; border-radius: 50%;
-            font-size: 1.1rem; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            color: #333;
-        }
-        .zodiac-modal-icon {
-            width: 64px; height: 64px;
-            object-fit: contain;
-            margin-bottom: 8px;
-        }
-        .zodiac-modal-sign-name {
-            font-size: 1.5rem; font-weight: 700;
-            color: #000; letter-spacing: 1px;
-        }
-        .zodiac-modal-tagline {
-            font-size: 0.95rem; color: #555;
-            margin-top: 2px; font-style: italic;
-        }
-        .zodiac-modal-meta {
-            display: flex; flex-wrap: wrap;
-            justify-content: center; gap: 8px;
-            padding: 14px 16px;
-            background: #f8f9fa;
-            border-bottom: 1px solid #e8e8ed;
-        }
-        .zodiac-meta-chip {
-            background: #fff;
-            border: 1px solid #e8e8ed;
-            border-radius: 20px;
-            padding: 6px 14px;
-            font-size: 0.82rem;
-            color: #333;
-            display: flex; align-items: center; gap: 5px;
-        }
-        .zodiac-meta-chip strong { color: #000; }
-        .zodiac-modal-body {
-            padding: 20px 20px 28px;
-            max-height: 60vh;
-            overflow-y: auto;
-            line-height: 1.7;
-            font-size: 0.95rem;
-            color: #222;
-            white-space: pre-line;
-        }
-        .zodiac-modal-body::-webkit-scrollbar { width: 4px; }
-        .zodiac-modal-body::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
-        .zodiac-compatible-list {
-            display: flex; flex-wrap: wrap; gap: 6px;
-            margin-top: 6px;
-        }
-        .zodiac-compatible-chip {
-            background: #cfebff;
-            color: #000;
-            padding: 4px 10px;
-            border-radius: 12px;
-            font-size: 0.78rem;
-            font-weight: 600;
-        }
     </style>
 </head>
 <body>
